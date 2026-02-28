@@ -45,16 +45,8 @@ app.get("/health", (req, res) => {
   res.status(200).json({ msg: "api is up and running" });
 });
 
-// make our app ready for deployment
-console.log("Current NODE_ENV is:", ENV.NODE_ENV);
-if (ENV.NODE_ENV === "production") {
-  // __dirname is backend/src, so we go up two levels to reach the project root, then down to frontend/dist
-  app.use(express.static(path.join(__dirname, "../../frontend/dist")));
-
-  app.get("*", (req, res) => {
-    res.sendFile(path.join(__dirname, "../../frontend", "dist", "index.html"));
-  });
-}
+// Note: Frontend is deployed separately on Netlify.
+// The backend on Render is an API-only server - no static file serving needed.
 
 const startServer = async () => {
   try {
