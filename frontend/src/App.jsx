@@ -1,5 +1,7 @@
-import { useUser } from "@clerk/clerk-react";
+import { useUser, useAuth } from "@clerk/clerk-react";
+import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router";
+import axiosInstance from "./lib/axios";
 import HomePage from "./pages/HomePage";
 
 import { Toaster } from "react-hot-toast";
@@ -10,6 +12,19 @@ import SessionPage from "./pages/SessionPage";
 
 function App() {
   const { isSignedIn, isLoaded } = useUser();
+  const { getToken } = useAuth();
+
+  // Attach Clerk session token to every axios request (fixes cross-origin auth with Render backend)
+  useEffect(() => {
+    const interceptor = axiosInstance.interceptors.request.use(async (config) => {
+      const token = await getToken();
+      if (token) {
+        config.headers["Authorization"] = `Bearer ${token}`;
+      }
+      return config;
+    });
+    return () => axiosInstance.interceptors.request.eject(interceptor);
+  }, [getToken]);
 
   // this will get rid of the flickering effect
   if (!isLoaded) return null;
