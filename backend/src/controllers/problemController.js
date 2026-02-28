@@ -27,11 +27,11 @@ Ensure that:
 1. "id" is uniquely identifiable and kebab-case.
 2. "difficulty" is one of "Easy", "Medium", "Hard".
 3. "examples" has at least 1 example.
-4. "starterCode" and "expectedOutput" provide realistic boilerplates and outputs for javascript, python, java, and cpp.
-5. Critical for Java and C++: Always provide FULL, EXECUTABLE code with all required imports/includes, class definitions, and a \`main\` function running local test cases that print to stdout. Provide them as strings.
-6. Critical for Java: Standardize the class structure to use a single \`class Main\` with a \`public static void main(String[] args)\` method. Do NOT use \`class Solution\`. Put the solving logic either directly in \`Main\`, or in static methods within \`Main\`.
+4. "starterCode" must be BOILERPLATE SKELETON code only for javascript, python, java, and cpp. DO NOT implement the solution logic. The solution function body must contain ONLY a placeholder comment (e.g. "// Write your solution here") and a dummy return value (return null / return 0 / return {} / pass). Use the correct function signature matching the problem.
+5. Critical for Java and C++: Provide the correct class/function structure with all required imports/includes. Include a main() function that calls the solve function with example inputs and prints the result. The solution function body must be EMPTY (placeholder comment + dummy return only — NO actual algorithm).
+6. Critical for Java: Use a single \`class Main\` with a \`public static void main(String[] args)\` method. Do NOT use \`class Solution\`.
 7. Critical for C++: Always include \`using namespace std;\` after the includes.
-8. Critical for all languages: Do NOT comment out the test cases in the main function or global scope. Provide them as executable code.
+8. "expectedOutput" should contain the correct expected output for the example test cases, one per line.
 
 JSON Structure:
 {
@@ -56,10 +56,10 @@ JSON Structure:
     "Constraint 1"
   ],
   "starterCode": {
-    "javascript": "function solve(nums) {\\n  // Write your solution here\\n  \\n}\\n\\n// Test cases\\n// console.log(solve(...));",
-    "python": "def solve(nums):\\n    # Write your solution here\\n    pass\\n\\n# Test cases\\n# print(solve(...))",
-    "java": "import java.util.*;\\n\\nclass Main {\\n    public static void solve() {\\n        // Write your solution here\\n    }\\n\\n    public static void main(String[] args) {\\n        // solve();\\n    }\\n}",
-    "cpp": "#include <bits/stdc++.h>\\n\\nusing namespace std;\\n\\nclass Solution {\\npublic:\\n    void solve() {\\n        // Write your solution here\\n    }\\n};\\n\\nint main() {\\n    Solution sol;\\n    // sol.solve();\\n    return 0;\\n}"
+    "javascript": "function solve(param) {\\n  // Write your solution here\\n  \\n}\\n\\n// Test cases\\nconsole.log(solve(...));",
+    "python": "def solve(param):\\n    # Write your solution here\\n    pass\\n\\n# Test cases\\nprint(solve(...))",
+    "java": "import java.util.*;\\n\\nclass Main {\\n    public static ReturnType solve(ParamType param) {\\n        // Write your solution here\\n        return null;\\n    }\\n\\n    public static void main(String[] args) {\\n        System.out.println(solve(...));\\n    }\\n}",
+    "cpp": "#include <bits/stdc++.h>\\n\\nusing namespace std;\\n\\nclass Solution {\\npublic:\\n    ReturnType solve(ParamType param) {\\n        // Write your solution here\\n        return {};\\n    }\\n};\\n\\nint main() {\\n    Solution sol;\\n    cout << sol.solve(...) << endl;\\n    return 0;\\n}"
   },
   "expectedOutput": {
     "javascript": "output for example 1\\noutput for example 2",
