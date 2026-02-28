@@ -3,7 +3,14 @@
   publish = "dist"
 
 [build.environment]
-  SECRETS_SCAN_OMIT_KEYS = "VITE_CLERK_PUBLISHABLE_KEY,VITE_STREAM_API_KEY,VITE_RAPIDAPI_KEY,VITE_API_URL"
+  SECRETS_SCAN_OMIT_KEYS = "VITE_CLERK_PUBLISHABLE_KEY,VITE_STREAM_API_KEY,VITE_RAPIDAPI_KEY"
+
+# Proxy API calls to Render backend (transparent server-side proxy - avoids CORS and auth cookie issues)
+[[redirects]]
+  from = "/api/*"
+  to = "https://hint-app.onrender.com/api/:splat"
+  status = 200
+  force = true
 
 # React Router SPA strict routing
 [[redirects]]
