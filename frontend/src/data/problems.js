@@ -664,50 +664,6 @@ int main() {
 
 
 
-
-
-  "count-ways-to-reach-the-nth-stair": {
-    "id": "count-ways-to-reach-the-nth-stair",
-    "title": "Count ways to reach the nth stair",
-    "difficulty": "Easy",
-    "category": "Dynamic Programming",
-    "description": {
-      "text": "Given a staircase with n steps, you can climb either 1 or 2 steps at a time. Find the number of distinct ways to reach the top. Since the answer can be very large, return it modulo 10^9+7.",
-      "notes": [
-        "n is a positive integer.",
-        "Two ways are distinct if they differ in the sequence of steps taken."
-      ]
-    },
-    "examples": [
-      {
-        "input": "3",
-        "output": "3",
-        "explanation": "There are three ways: (1,1,1), (1,2), (2,1)."
-      },
-      {
-        "input": "4",
-        "output": "5",
-        "explanation": "There are five ways: (1,1,1,1), (1,1,2), (1,2,1), (2,1,1), (2,2)."
-      }
-    ],
-    "constraints": [
-      "1 <= n <= 10^5",
-      "Answer modulo 1000000007"
-    ],
-    "starterCode": {
-      "javascript": "function solve(n) {\n    // Write your solution here\n    // Return the number of ways modulo 1000000007\n}\n\n// Test cases\nconsole.log(solve(3)); // Expected output: 3\nconsole.log(solve(4)); // Expected output: 5",
-      "python": "def solve(n):\n    # Write your solution here\n    # Return the number of ways modulo 1000000007\n    pass\n\n# Test cases\nprint(solve(3))  # Expected output: 3\nprint(solve(4))  # Expected output: 5",
-      "java": "import java.util.*;\n\nclass Main {\n    public static int solve(int n) {\n        // Write your solution here\n        // Return the number of ways modulo 1000000007\n        return 0;\n    }\n\n    public static void main(String[] args) {\n        // Test cases\n        System.out.println(solve(3)); // Expected output: 3\n        System.out.println(solve(4)); // Expected output: 5\n    }\n}",
-      "cpp": "#include <bits/stdc++.h>\n\nusing namespace std;\n\nclass Solution {\npublic:\n    int solve(int n) {\n        // Write your solution here\n        // Return the number of ways modulo 1000000007\n        return 0;\n    }\n};\n\nint main() {\n    Solution sol;\n    cout << sol.solve(3) << endl; // Expected output: 3\n    cout << sol.solve(4) << endl; // Expected output: 5\n    return 0;\n}"
-    },
-    "expectedOutput": {
-      "javascript": "3\n5",
-      "python": "3\n5",
-      "java": "3\n5",
-      "cpp": "3\n5"
-    },
-    "isAddedByUser": true
-  },
 };
 
 export const LANGUAGE_CONFIG = {
