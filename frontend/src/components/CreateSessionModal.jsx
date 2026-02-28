@@ -42,19 +42,25 @@ function CreateSessionModal({
 
         <div className="space-y-6">
           {/* INTERVIEW TYPE TOGGLE */}
-          <div className="tabs tabs-boxed bg-base-200">
+          <div className="flex gap-2 bg-base-200 p-1 rounded-xl">
             <button
               onClick={() => setRoomConfig({ ...roomConfig, type: "technical" })}
-              className={`tab tab-lg flex-1 font-semibold ${roomConfig.type === "technical" ? "tab-active bg-primary text-primary-content" : ""}`}
+              className={`flex flex-1 items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold text-sm transition-all duration-200 ${roomConfig.type === "technical"
+                  ? "bg-primary text-primary-content shadow"
+                  : "text-base-content/60 hover:text-base-content"
+                }`}
             >
-              <Code2Icon className="w-4 h-4 mr-2" />
+              <Code2Icon className="w-4 h-4" />
               Technical Interview
             </button>
             <button
               onClick={() => setRoomConfig({ ...roomConfig, type: "managerial" })}
-              className={`tab tab-lg flex-1 font-semibold ${roomConfig.type === "managerial" ? "tab-active bg-primary text-primary-content" : ""}`}
+              className={`flex flex-1 items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold text-sm transition-all duration-200 ${roomConfig.type === "managerial"
+                  ? "bg-primary text-primary-content shadow"
+                  : "text-base-content/60 hover:text-base-content"
+                }`}
             >
-              <BriefcaseIcon className="w-4 h-4 mr-2" />
+              <BriefcaseIcon className="w-4 h-4" />
               Managerial Interview
             </button>
           </div>
