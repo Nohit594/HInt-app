@@ -33,13 +33,19 @@ function ProblemDescription({ problem, currentProblemId, onProblemChange, allPro
         <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
           <h2 className="text-xl font-bold text-base-content">Description</h2>
 
-          <div className="space-y-3 text-base leading-relaxed">
-            <p className="text-base-content/90">{problem.description.text}</p>
-            {problem.description.notes.map((note, idx) => (
-              <p key={idx} className="text-base-content/90">
-                {note}
-              </p>
-            ))}
+          <div className="space-y-4 text-[15px] leading-relaxed">
+            <div className="text-base-content/90 whitespace-pre-wrap">
+              {problem.description.text.replace(/\s+(?=\d+\.\s)/g, '\n\n')}
+            </div>
+            {problem.description.notes && problem.description.notes.length > 0 && (
+              <ul className="list-disc pl-5 space-y-2 mt-4">
+                {problem.description.notes.map((note, idx) => (
+                  <li key={idx} className="text-base-content/90 whitespace-pre-wrap">
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
 

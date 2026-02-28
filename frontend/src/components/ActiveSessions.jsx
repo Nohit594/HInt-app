@@ -2,15 +2,19 @@ import {
   ArrowRightIcon,
   Code2Icon,
   CrownIcon,
-  SparklesIcon,
   UsersIcon,
   ZapIcon,
   LoaderIcon,
+  Trash2Icon
 } from "lucide-react";
 import { Link } from "react-router";
+import { useUser } from "@clerk/clerk-react";
 import { getDifficultyBadgeClass } from "../lib/utils";
+import { useDeleteSession } from "../hooks/useSessions";
 
 function ActiveSessions({ sessions, isLoading, isUserInSession }) {
+  const { user } = useUser();
+  const deleteSessionMutation = useDeleteSession();
   return (
     <div className="lg:col-span-2 card bg-base-100 border-2 border-primary/20 hover:border-primary/30 h-full">
       <div className="card-body">
@@ -58,8 +62,9 @@ function ActiveSessions({ sessions, isLoading, isUserInSession }) {
                             session.difficulty
                           )}`}
                         >
-                          {session.difficulty.slice(0, 1).toUpperCase() +
-                            session.difficulty.slice(1)}
+                          {session.difficulty
+                            ? session.difficulty.slice(0, 1).toUpperCase() + session.difficulty.slice(1)
+                            : 'Managerial'}
                         </span>
                       </div>
 
@@ -81,21 +86,42 @@ function ActiveSessions({ sessions, isLoading, isUserInSession }) {
                     </div>
                   </div>
 
-                  {session.participant && !isUserInSession(session) ? (
-                    <button className="btn btn-disabled btn-sm">Full</button>
-                  ) : (
-                    <Link to={`/session/${session._id}`} className="btn btn-primary btn-sm gap-2">
-                      {isUserInSession(session) ? "Rejoin" : "Join"}
-                      <ArrowRightIcon className="size-4" />
-                    </Link>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {session.host?.clerkId === user?.id && (
+                      <button
+                        onClick={() => {
+                          if (confirm("Are you sure you want to delete this live session?")) {
+                            deleteSessionMutation.mutate(session._id);
+                          }
+                        }}
+                        disabled={deleteSessionMutation.isPending}
+                        className="btn btn-error btn-sm btn-circle"
+                        title="Delete Session"
+                      >
+                        {deleteSessionMutation.isPending ? (
+                          <LoaderIcon className="size-4 animate-spin" />
+                        ) : (
+                          <Trash2Icon className="size-4" />
+                        )}
+                      </button>
+                    )}
+
+                    {session.participant && !isUserInSession(session) ? (
+                      <button className="btn btn-disabled btn-sm">Full</button>
+                    ) : (
+                      <Link to={`/session/${session._id}`} className="btn btn-primary btn-sm gap-2">
+                        {isUserInSession(session) ? "Rejoin" : "Join"}
+                        <ArrowRightIcon className="size-4" />
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </div>
             ))
           ) : (
             <div className="text-center py-16">
               <div className="w-20 h-20 mx-auto mb-4 bg-gradient-to-br from-primary/20 to-secondary/20 rounded-3xl flex items-center justify-center">
-                <SparklesIcon className="w-10 h-10 text-primary/50" />
+                <ZapIcon className="w-10 h-10 text-primary/50" />
               </div>
               <p className="text-lg font-semibold opacity-70 mb-1">No active sessions</p>
               <p className="text-sm opacity-50">Be the first to create one!</p>
@@ -103,7 +129,7 @@ function ActiveSessions({ sessions, isLoading, isUserInSession }) {
           )}
         </div>
       </div>
-    </div>
+    </div >
   );
 }
 export default ActiveSessions;

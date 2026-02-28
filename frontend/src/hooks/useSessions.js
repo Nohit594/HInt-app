@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { sessionApi } from "../api/sessions";
 
@@ -59,6 +59,32 @@ export const useEndSession = () => {
     mutationFn: sessionApi.endSession,
     onSuccess: () => toast.success("Session ended successfully!"),
     onError: (error) => toast.error(error.response?.data?.message || "Failed to end session"),
+  });
+
+  return result;
+};
+
+export const useDeleteSession = () => {
+  const queryClient = useQueryClient();
+  const result = useMutation({
+    mutationKey: ["deleteSession"],
+    mutationFn: sessionApi.deleteSession,
+    onSuccess: () => {
+      toast.success("Session deleted successfully!");
+      queryClient.invalidateQueries({ queryKey: ["myRecentSessions"] });
+      queryClient.invalidateQueries({ queryKey: ["activeSessions"] });
+    },
+    onError: (error) => toast.error(error.response?.data?.message || "Failed to delete session"),
+  });
+
+  return result;
+};
+
+export const useSendAiMessage = () => {
+  const result = useMutation({
+    mutationKey: ["sendAiMessage"],
+    mutationFn: ({ id, data }) => sessionApi.sendAiMessage(id, data),
+    onError: (error) => toast.error(error.response?.data?.message || "Failed to communicate with AI"),
   });
 
   return result;

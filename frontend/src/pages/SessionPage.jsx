@@ -1,19 +1,24 @@
 import { useUser } from "@clerk/clerk-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { useNavigate, useParams } from "react-router";
-import { useEndSession, useJoinSession, useSessionById } from "../hooks/useSessions";
+import { useEndSession, useJoinSession, useSessionById, useDeleteSession } from "../hooks/useSessions";
 import { PROBLEMS } from "../data/problems";
 import { executeCode } from "../lib/piston";
 import Navbar from "../components/Navbar";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { getDifficultyBadgeClass } from "../lib/utils";
-import { Loader2Icon, LogOutIcon, PhoneOffIcon } from "lucide-react";
+import { Loader2Icon, LogOutIcon, PhoneOffIcon, Trash2Icon } from "lucide-react";
 import CodeEditorPanel from "../components/CodeEditorPanel";
 import OutputPanel from "../components/OutputPanel";
 
+import AiInterviewerPanel from "../components/AiInterviewerPanel";
+import IntervieweeAgentSync from "../components/IntervieweeAgentSync";
 import useStreamClient from "../hooks/useStreamClient";
 import { StreamCall, StreamVideo } from "@stream-io/video-react-sdk";
 import VideoCallUI from "../components/VideoCallUI";
+
+import toast from "react-hot-toast";
+import confetti from "canvas-confetti";
 
 function SessionPage() {
   const navigate = useNavigate();
@@ -26,6 +31,7 @@ function SessionPage() {
 
   const joinSessionMutation = useJoinSession();
   const endSessionMutation = useEndSession();
+  const deleteSessionMutation = useDeleteSession();
 
   const session = sessionData?.session;
   const isHost = session?.host?.clerkId === user?.id;
@@ -38,23 +44,111 @@ function SessionPage() {
     isParticipant
   );
 
+  const [dynamicProblems, setDynamicProblems] = useState({});
+
+  useEffect(() => {
+    const fetchDynamicProblems = async () => {
+      try {
+        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
+        const res = await fetch(`${API_URL}/problems`);
+        const data = await res.json();
+        if (data.success && data.problems) {
+          setDynamicProblems(data.problems);
+        }
+      } catch (err) {
+        console.error("Error fetching dynamic problems:", err);
+      }
+    };
+    fetchDynamicProblems();
+  }, []);
+
+  const combinedProblems = useMemo(() => ({ ...PROBLEMS, ...dynamicProblems }), [dynamicProblems]);
+
   // find the problem data based on session problem title
   const problemData = session?.problem
-    ? Object.values(PROBLEMS).find((p) => p.title === session.problem)
+    ? Object.values(combinedProblems).find((p) => p.title === session.problem)
     : null;
 
-  const [selectedLanguage, setSelectedLanguage] = useState("javascript");
+  const [selectedLanguage, setSelectedLanguage] = useState("java");
   const [code, setCode] = useState(problemData?.starterCode?.[selectedLanguage] || "");
+
+  // Real-time tracking to prevent infinite loops when receiving events
+  const isRemoteUpdate = useRef(false);
+
+  // Listen for incoming code sync events
+  useEffect(() => {
+    if (!channel) return;
+
+    const handleCodeSync = (event) => {
+      if (event.user?.id !== user?.id) {
+        isRemoteUpdate.current = true;
+        setCode(event.code);
+        setSelectedLanguage(event.language);
+      }
+    };
+
+    channel.on("code_sync", handleCodeSync);
+    return () => {
+      channel.off("code_sync", handleCodeSync);
+    };
+  }, [channel, user?.id]);
+
+  // Listen for incoming confetti events
+  useEffect(() => {
+    if (!channel) return;
+
+    const handleConfetti = (event) => {
+      if (event.user?.id !== user?.id) {
+        triggerConfetti();
+        toast.success("The other participant passed the tests!");
+      }
+    };
+
+    channel.on("confetti", handleConfetti);
+    return () => {
+      channel.off("confetti", handleConfetti);
+    };
+  }, [channel, user?.id]);
+
+  // Broadcast local changes
+  useEffect(() => {
+    if (!channel || !code) return;
+
+    // If the change came from someone else, reset flag and do not broadcast
+    if (isRemoteUpdate.current) {
+      isRemoteUpdate.current = false;
+      return;
+    }
+
+    // Debounce to avoid spamming events on every keystroke
+    const timeoutId = setTimeout(() => {
+      channel.sendEvent({
+        type: "code_sync",
+        code,
+        language: selectedLanguage,
+      });
+    }, 500);
+
+    return () => clearTimeout(timeoutId);
+  }, [code, selectedLanguage, channel]);
+
+  const [hasAttemptedJoin, setHasAttemptedJoin] = useState(false);
 
   // auto-join session if user is not already a participant and not the host
   useEffect(() => {
-    if (!session || !user || loadingSession) return;
+    if (!session || !user || loadingSession || hasAttemptedJoin) return;
     if (isHost || isParticipant) return;
 
-    joinSessionMutation.mutate(id, { onSuccess: refetch });
-
-    // remove the joinSessionMutation, refetch from dependencies to avoid infinite loop
-  }, [session, user, loadingSession, isHost, isParticipant, id]);
+    setHasAttemptedJoin(true);
+    joinSessionMutation.mutate(id, {
+      onSuccess: refetch,
+      onError: () => {
+        // If it fails (e.g., session is full), redirect back to dashboard so they don't stay in a broken state
+        toast.error("Could not join session.");
+        navigate("/dashboard");
+      }
+    });
+  }, [session, user, loadingSession, isHost, isParticipant, id, joinSessionMutation, refetch, hasAttemptedJoin, navigate]);
 
   // redirect the "participant" when session ends
   useEffect(() => {
@@ -63,12 +157,13 @@ function SessionPage() {
     if (session.status === "completed") navigate("/dashboard");
   }, [session, loadingSession, navigate]);
 
-  // update code when problem loads or changes
+  // update code when problem loads (but not on language change, which is handled manually/remotely)
   useEffect(() => {
-    if (problemData?.starterCode?.[selectedLanguage]) {
+    if (problemData && !code) {
       setCode(problemData.starterCode[selectedLanguage]);
     }
-  }, [problemData, selectedLanguage]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [problemData]);
 
   const handleLanguageChange = (e) => {
     const newLang = e.target.value;
@@ -79,6 +174,41 @@ function SessionPage() {
     setOutput(null);
   };
 
+  const triggerConfetti = () => {
+    confetti({
+      particleCount: 80,
+      spread: 250,
+      origin: { x: 0.2, y: 0.6 },
+    });
+
+    confetti({
+      particleCount: 80,
+      spread: 250,
+      origin: { x: 0.8, y: 0.6 },
+    });
+  };
+
+  const normalizeOutput = (output) => {
+    return output
+      .trim()
+      .split("\n")
+      .map((line) =>
+        line
+          .trim()
+          .replace(/\[\s+/g, "[")
+          .replace(/\s+\]/g, "]")
+          .replace(/\s*,\s*/g, ",")
+      )
+      .filter((line) => line.length > 0)
+      .join("\n");
+  };
+
+  const checkIfTestsPassed = (actualOutput, expectedOutput) => {
+    const normalizedActual = normalizeOutput(actualOutput);
+    const normalizedExpected = normalizeOutput(expectedOutput);
+    return normalizedActual == normalizedExpected;
+  };
+
   const handleRunCode = async () => {
     setIsRunning(true);
     setOutput(null);
@@ -86,6 +216,27 @@ function SessionPage() {
     const result = await executeCode(selectedLanguage, code);
     setOutput(result);
     setIsRunning(false);
+
+    if (result.success && problemData) {
+      const expectedOutput = problemData.expectedOutput[selectedLanguage];
+      const testsPassed = checkIfTestsPassed(result.output, expectedOutput);
+
+      if (testsPassed) {
+        triggerConfetti();
+        toast.success("All tests passed! Great job!");
+
+        // Broadcast success to the other participant
+        if (channel) {
+          channel.sendEvent({
+            type: "confetti"
+          });
+        }
+      } else {
+        toast.error("Tests failed. Check your output!");
+      }
+    } else if (!result.success) {
+      toast.error("Code execution failed!");
+    }
   };
 
   const handleEndSession = () => {
@@ -95,167 +246,217 @@ function SessionPage() {
     }
   };
 
+  const handleDeleteSession = async () => {
+    if (confirm("Are you sure you want to completely delete this session? This action cannot be undone.")) {
+      try {
+        if (session.status === "active") {
+          await endSessionMutation.mutateAsync(id);
+        }
+        await deleteSessionMutation.mutateAsync(id);
+        navigate("/dashboard");
+      } catch (error) {
+        // error toasts already handled in hooks
+        console.error("Failed to delete", error);
+      }
+    }
+  };
+
   return (
-    <div className="h-screen bg-base-100 flex flex-col">
+    <div className="h-screen bg-base-100 flex flex-col overflow-hidden">
       <Navbar />
 
-      <div className="flex-1">
-        <PanelGroup direction="horizontal">
-          {/* LEFT PANEL - CODE EDITOR & PROBLEM DETAILS */}
-          <Panel defaultSize={50} minSize={30}>
-            <PanelGroup direction="vertical">
-              {/* PROBLEM DSC PANEL */}
-              <Panel defaultSize={50} minSize={20}>
-                <div className="h-full overflow-y-auto bg-base-200">
-                  {/* HEADER SECTION */}
-                  <div className="p-6 bg-base-100 border-b border-base-300">
-                    <div className="flex items-start justify-between mb-3">
-                      <div>
-                        <h1 className="text-3xl font-bold text-base-content">
-                          {session?.problem || "Loading..."}
-                        </h1>
-                        {problemData?.category && (
-                          <p className="text-base-content/60 mt-1">{problemData.category}</p>
-                        )}
-                        <p className="text-base-content/60 mt-2">
-                          Host: {session?.host?.name || "Loading..."} •{" "}
-                          {session?.participant ? 2 : 1}/2 participants
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`badge badge-lg ${getDifficultyBadgeClass(
-                            session?.difficulty
-                          )}`}
-                        >
-                          {session?.difficulty.slice(0, 1).toUpperCase() +
-                            session?.difficulty.slice(1) || "Easy"}
-                        </span>
-                        {isHost && session?.status === "active" && (
-                          <button
-                            onClick={handleEndSession}
-                            disabled={endSessionMutation.isPending}
-                            className="btn btn-error btn-sm gap-2"
-                          >
-                            {endSessionMutation.isPending ? (
-                              <Loader2Icon className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <LogOutIcon className="w-4 h-4" />
-                            )}
-                            End Session
-                          </button>
-                        )}
-                        {session?.status === "completed" && (
-                          <span className="badge badge-ghost badge-lg">Completed</span>
-                        )}
+      <div className="flex-1 min-h-0 overflow-hidden">
+        <PanelGroup direction="horizontal" key={session?.type || "loading"} className="h-full">
+          {/* LEFT PANEL - CODE EDITOR / MANAGERIAL AI */}
+          <Panel defaultSize={session?.type === "managerial" ? 75 : 50} minSize={30}>
+            {session?.type === "managerial" ? (
+              <div className="h-full w-full p-4 flex flex-col items-center justify-center overflow-hidden bg-base-100 min-h-0">
+                {isHost ? (
+                  <AiInterviewerPanel session={session} isHost={isHost} channel={channel} />
+                ) : (
+                  <div className="text-center p-8 bg-base-200 rounded-2xl shadow-xl max-w-lg w-full border border-base-300 transform scale-95 origin-center">
+                    <div className="w-20 h-20 mx-auto bg-primary/20 rounded-full flex items-center justify-center mb-6 animate-pulse">
+                      <div className="w-14 h-14 bg-primary rounded-full flex items-center justify-center">
+                        <span className="text-2xl">🎙️</span>
                       </div>
                     </div>
+                    <h2 className="text-2xl font-bold mb-3 text-base-content">Interview in Progress</h2>
+                    <p className="text-base-content/80 text-base leading-relaxed">
+                      Please look at the camera and speak clearly when answering the interviewer's questions.
+                    </p>
+                    <IntervieweeAgentSync channel={channel} user={user} />
                   </div>
-
-                  <div className="p-6 space-y-6">
-                    {/* problem desc */}
-                    {problemData?.description && (
-                      <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
-                        <h2 className="text-xl font-bold mb-4 text-base-content">Description</h2>
-                        <div className="space-y-3 text-base leading-relaxed">
-                          <p className="text-base-content/90">{problemData.description.text}</p>
-                          {problemData.description.notes?.map((note, idx) => (
-                            <p key={idx} className="text-base-content/90">
-                              {note}
-                            </p>
-                          ))}
+                )}
+              </div>
+            ) : (
+              <PanelGroup direction="vertical">
+                {/* PROBLEM DSC PANEL */}
+                <Panel defaultSize={50} minSize={20}>
+                  <div className="h-full overflow-y-auto bg-base-200">
+                    {/* HEADER SECTION */}
+                    <div className="p-6 bg-base-100 border-b border-base-300">
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <h1 className="text-3xl font-bold text-base-content">
+                            {session?.problem || "Loading..."}
+                          </h1>
+                          {problemData?.category && (
+                            <p className="text-base-content/60 mt-1">{problemData.category}</p>
+                          )}
+                          <p className="text-base-content/60 mt-2">
+                            Host: {session?.host?.name || "Loading..."} •{" "}
+                            {session?.participant ? 2 : 1}/2 participants
+                          </p>
                         </div>
-                      </div>
-                    )}
 
-                    {/* examples section */}
-                    {problemData?.examples && problemData.examples.length > 0 && (
-                      <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
-                        <h2 className="text-xl font-bold mb-4 text-base-content">Examples</h2>
-
-                        <div className="space-y-4">
-                          {problemData.examples.map((example, idx) => (
-                            <div key={idx}>
-                              <div className="flex items-center gap-2 mb-2">
-                                <span className="badge badge-sm">{idx + 1}</span>
-                                <p className="font-semibold text-base-content">Example {idx + 1}</p>
-                              </div>
-                              <div className="bg-base-200 rounded-lg p-4 font-mono text-sm space-y-1.5">
-                                <div className="flex gap-2">
-                                  <span className="text-primary font-bold min-w-[70px]">
-                                    Input:
-                                  </span>
-                                  <span>{example.input}</span>
-                                </div>
-                                <div className="flex gap-2">
-                                  <span className="text-secondary font-bold min-w-[70px]">
-                                    Output:
-                                  </span>
-                                  <span>{example.output}</span>
-                                </div>
-                                {example.explanation && (
-                                  <div className="pt-2 border-t border-base-300 mt-2">
-                                    <span className="text-base-content/60 font-sans text-xs">
-                                      <span className="font-semibold">Explanation:</span>{" "}
-                                      {example.explanation}
-                                    </span>
-                                  </div>
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`badge badge-lg ${getDifficultyBadgeClass(
+                              session?.difficulty
+                            )}`}
+                          >
+                            {session?.difficulty?.slice(0, 1).toUpperCase() +
+                              session?.difficulty?.slice(1) || "Easy"}
+                          </span>
+                          {isHost && session?.status === "active" && (
+                            <>
+                              <button
+                                onClick={handleEndSession}
+                                disabled={endSessionMutation.isPending || deleteSessionMutation.isPending}
+                                className="btn btn-warning btn-sm gap-2"
+                              >
+                                {endSessionMutation.isPending && !deleteSessionMutation.isPending ? (
+                                  <Loader2Icon className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <LogOutIcon className="w-4 h-4" />
                                 )}
-                              </div>
-                            </div>
-                          ))}
+                                End Session
+                              </button>
+                              <button
+                                onClick={handleDeleteSession}
+                                disabled={endSessionMutation.isPending || deleteSessionMutation.isPending}
+                                className="btn btn-error btn-sm gap-2"
+                              >
+                                {deleteSessionMutation.isPending ? (
+                                  <Loader2Icon className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <Trash2Icon className="w-4 h-4" />
+                                )}
+                                Delete
+                              </button>
+                            </>
+                          )}
+                          {session?.status === "completed" && (
+                            <span className="badge badge-ghost badge-lg">Completed</span>
+                          )}
                         </div>
                       </div>
-                    )}
+                    </div>
 
-                    {/* Constraints */}
-                    {problemData?.constraints && problemData.constraints.length > 0 && (
-                      <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
-                        <h2 className="text-xl font-bold mb-4 text-base-content">Constraints</h2>
-                        <ul className="space-y-2 text-base-content/90">
-                          {problemData.constraints.map((constraint, idx) => (
-                            <li key={idx} className="flex gap-2">
-                              <span className="text-primary">•</span>
-                              <code className="text-sm">{constraint}</code>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+                    <div className="p-6 space-y-6">
+                      {/* problem desc */}
+                      {problemData?.description && (
+                        <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
+                          <h2 className="text-xl font-bold mb-4 text-base-content">Description</h2>
+                          <div className="space-y-3 text-base leading-relaxed">
+                            <p className="text-base-content/90">{problemData.description.text}</p>
+                            {problemData.description.notes?.map((note, idx) => (
+                              <p key={idx} className="text-base-content/90">
+                                {note}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* examples section */}
+                      {problemData?.examples && problemData.examples.length > 0 && (
+                        <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
+                          <h2 className="text-xl font-bold mb-4 text-base-content">Examples</h2>
+
+                          <div className="space-y-4">
+                            {problemData.examples.map((example, idx) => (
+                              <div key={idx}>
+                                <div className="flex items-center gap-2 mb-2">
+                                  <span className="badge badge-sm">{idx + 1}</span>
+                                  <p className="font-semibold text-base-content">Example {idx + 1}</p>
+                                </div>
+                                <div className="bg-base-200 rounded-lg p-4 font-mono text-sm space-y-1.5">
+                                  <div className="flex gap-2">
+                                    <span className="text-primary font-bold min-w-[70px]">
+                                      Input:
+                                    </span>
+                                    <span>{example.input}</span>
+                                  </div>
+                                  <div className="flex gap-2">
+                                    <span className="text-secondary font-bold min-w-[70px]">
+                                      Output:
+                                    </span>
+                                    <span>{example.output}</span>
+                                  </div>
+                                  {example.explanation && (
+                                    <div className="pt-2 border-t border-base-300 mt-2">
+                                      <span className="text-base-content/60 font-sans text-xs">
+                                        <span className="font-semibold">Explanation:</span>{" "}
+                                        {example.explanation}
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Constraints */}
+                      {problemData?.constraints && problemData.constraints.length > 0 && (
+                        <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
+                          <h2 className="text-xl font-bold mb-4 text-base-content">Constraints</h2>
+                          <ul className="space-y-2 text-base-content/90">
+                            {problemData.constraints.map((constraint, idx) => (
+                              <li key={idx} className="flex gap-2">
+                                <span className="text-primary">•</span>
+                                <code className="text-sm">{constraint}</code>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </Panel>
+                </Panel>
 
-              <PanelResizeHandle className="h-2 bg-base-300 hover:bg-primary transition-colors cursor-row-resize" />
+                <PanelResizeHandle className="h-2 bg-base-300 hover:bg-primary transition-colors cursor-row-resize" />
 
-              <Panel defaultSize={50} minSize={20}>
-                <PanelGroup direction="vertical">
-                  <Panel defaultSize={70} minSize={30}>
-                    <CodeEditorPanel
-                      selectedLanguage={selectedLanguage}
-                      code={code}
-                      isRunning={isRunning}
-                      onLanguageChange={handleLanguageChange}
-                      onCodeChange={(value) => setCode(value)}
-                      onRunCode={handleRunCode}
-                    />
-                  </Panel>
+                <Panel defaultSize={50} minSize={20}>
+                  <PanelGroup direction="vertical">
+                    <Panel defaultSize={70} minSize={30}>
+                      <CodeEditorPanel
+                        selectedLanguage={selectedLanguage}
+                        code={code}
+                        isRunning={isRunning}
+                        onLanguageChange={handleLanguageChange}
+                        onCodeChange={(value) => setCode(value)}
+                        onRunCode={handleRunCode}
+                      />
+                    </Panel>
 
-                  <PanelResizeHandle className="h-2 bg-base-300 hover:bg-primary transition-colors cursor-row-resize" />
+                    <PanelResizeHandle className="h-2 bg-base-300 hover:bg-primary transition-colors cursor-row-resize" />
 
-                  <Panel defaultSize={30} minSize={15}>
-                    <OutputPanel output={output} />
-                  </Panel>
-                </PanelGroup>
-              </Panel>
-            </PanelGroup>
+                    <Panel defaultSize={30} minSize={15}>
+                      <OutputPanel output={output} />
+                    </Panel>
+                  </PanelGroup>
+                </Panel>
+              </PanelGroup>
+            )}
           </Panel>
 
           <PanelResizeHandle className="w-2 bg-base-300 hover:bg-primary transition-colors cursor-col-resize" />
 
           {/* RIGHT PANEL - VIDEO CALLS & CHAT */}
-          <Panel defaultSize={50} minSize={30}>
+          <Panel defaultSize={session?.type === "managerial" ? 25 : 50} minSize={session?.type === "managerial" ? 20 : 30}>
             <div className="h-full bg-base-200 p-4 overflow-auto">
               {isInitializingCall ? (
                 <div className="h-full flex items-center justify-center">

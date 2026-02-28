@@ -13,7 +13,10 @@
   "description": "",
   "dependencies": {
     "@clerk/express": "^1.7.41",
+    "@google/genai": "^1.42.0",
+    "@openrouter/sdk": "^0.9.11",
     "@stream-io/node-sdk": "^0.7.12",
+    "cheerio": "^1.2.0",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",

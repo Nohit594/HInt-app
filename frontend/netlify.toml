@@ -1,0 +1,12 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "VITE_CLERK_PUBLISHABLE_KEY,VITE_STREAM_API_KEY,VITE_RAPIDAPI_KEY,VITE_API_URL"
+
+# React Router SPA strict routing
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

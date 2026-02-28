@@ -32,4 +32,12 @@ export const sessionApi = {
     const response = await axiosInstance.get(`/chat/token`);
     return response.data;
   },
+  deleteSession: async (id) => {
+    const response = await axiosInstance.delete(`/sessions/${id}`);
+    return response.data;
+  },
+  sendAiMessage: async (id, data) => {
+    const response = await axiosInstance.post(`/sessions/${id}/ai-chat`, data);
+    return response.data;
+  },
 };

@@ -14,7 +14,14 @@ function DashboardPage() {
   const navigate = useNavigate();
   const { user } = useUser();
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [roomConfig, setRoomConfig] = useState({ problem: "", difficulty: "" });
+  const [roomConfig, setRoomConfig] = useState({
+    type: "technical",
+    problem: "",
+    difficulty: "",
+    jobRole: "",
+    level: "Mid",
+    topics: ""
+  });
 
   const createSessionMutation = useCreateSession();
 
@@ -22,20 +29,28 @@ function DashboardPage() {
   const { data: recentSessionsData, isLoading: loadingRecentSessions } = useMyRecentSessions();
 
   const handleCreateRoom = () => {
-    if (!roomConfig.problem || !roomConfig.difficulty) return;
+    if (roomConfig.type === "technical") {
+      if (!roomConfig.problem || !roomConfig.difficulty) return toast.error("Please select a problem");
+    } else {
+      if (!roomConfig.jobRole || !roomConfig.topics) return toast.error("Please fill required fields");
+    }
 
-    createSessionMutation.mutate(
-      {
-        problem: roomConfig.problem,
-        difficulty: roomConfig.difficulty.toLowerCase(),
+    const payload = { type: roomConfig.type };
+    if (roomConfig.type === "technical") {
+      payload.problem = roomConfig.problem;
+      payload.difficulty = roomConfig.difficulty.toLowerCase();
+    } else {
+      payload.jobRole = roomConfig.jobRole;
+      payload.level = roomConfig.level;
+      payload.topics = roomConfig.topics;
+    }
+
+    createSessionMutation.mutate(payload, {
+      onSuccess: (data) => {
+        setShowCreateModal(false);
+        navigate(`/session/${data.session._id}`);
       },
-      {
-        onSuccess: (data) => {
-          setShowCreateModal(false);
-          navigate(`/session/${data.session._id}`);
-        },
-      }
-    );
+    });
   };
 
   const activeSessions = activeSessionsData?.sessions || [];

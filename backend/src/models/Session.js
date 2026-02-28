@@ -2,14 +2,35 @@ import mongoose from "mongoose";
 
 const sessionSchema = new mongoose.Schema(
   {
+    type: {
+      type: String,
+      enum: ["technical", "managerial"],
+      default: "technical",
+    },
+    jobRole: {
+      type: String,
+      required: function () { return this.type === "managerial"; },
+    },
+    level: {
+      type: String,
+      required: function () { return this.type === "managerial"; },
+    },
+    topics: {
+      type: String,
+      required: function () { return this.type === "managerial"; },
+    },
+    aiRating: {
+      type: String,
+      default: "",
+    },
     problem: {
       type: String,
-      required: true,
+      required: function () { return this.type === "technical"; },
     },
     difficulty: {
       type: String,
       enum: ["easy", "medium", "hard"],
-      required: true,
+      required: function () { return this.type === "technical"; },
     },
     host: {
       type: mongoose.Schema.Types.ObjectId,

@@ -1,11 +1,12 @@
-// Piston API is a service for code execution
+// Service for code execution via OneCompiler RapidAPI
+const ONECOMPILER_API = "https://onecompiler-apis.p.rapidapi.com/api/v1/run";
 
-const PISTON_API = "https://emkc.org/api/v2/piston";
-
-const LANGUAGE_VERSIONS = {
-  javascript: { language: "javascript", version: "18.15.0" },
-  python: { language: "python", version: "3.10.0" },
-  java: { language: "java", version: "15.0.2" },
+// Map our frontend language strings to OneCompiler's language identifiers
+const LANGUAGE_CONFIG = {
+  javascript: { language: "nodejs" },
+  python: { language: "python" },
+  java: { language: "java" },
+  cpp: { language: "cpp" },
 };
 
 /**
@@ -15,26 +16,36 @@ const LANGUAGE_VERSIONS = {
  */
 export async function executeCode(language, code) {
   try {
-    const languageConfig = LANGUAGE_VERSIONS[language];
+    const config = LANGUAGE_CONFIG[language];
 
-    if (!languageConfig) {
+    if (!config) {
       return {
         success: false,
         error: `Unsupported language: ${language}`,
       };
     }
 
-    const response = await fetch(`${PISTON_API}/execute`, {
+    const apiKey = import.meta.env.VITE_RAPIDAPI_KEY;
+    if (!apiKey) {
+      return {
+        success: false,
+        error: "Missing VITE_RAPIDAPI_KEY in frontend/.env",
+      };
+    }
+
+    const response = await fetch(ONECOMPILER_API, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "X-RapidAPI-Key": apiKey,
+        "X-RapidAPI-Host": "onecompiler-apis.p.rapidapi.com",
       },
       body: JSON.stringify({
-        language: languageConfig.language,
-        version: languageConfig.version,
+        language: config.language,
+        stdin: "",
         files: [
           {
-            name: `main.${getFileExtension(language)}`,
+            name: language === "java" ? "Main.java" : `main.${getFileExtension(language)}`,
             content: code,
           },
         ],
@@ -42,22 +53,26 @@ export async function executeCode(language, code) {
     });
 
     if (!response.ok) {
+      // rapidapi returns nicely informative error responses often
+      const errorText = await response.text();
       return {
         success: false,
-        error: `HTTP error! status: ${response.status}`,
+        error: `HTTP error! status: ${response.status}\nDetails: ${errorText}`,
       };
     }
 
     const data = await response.json();
 
-    const output = data.run.output || "";
-    const stderr = data.run.stderr || "";
+    // OneCompiler returns stdout, stderr, exception, and executionTime
+    const output = data.stdout || "";
+    const stderr = data.stderr || "";
+    const exception = data.exception || "";
 
-    if (stderr) {
+    if (stderr || exception) {
       return {
         success: false,
         output: output,
-        error: stderr,
+        error: exception ? exception : stderr,
       };
     }
 
@@ -78,6 +93,7 @@ function getFileExtension(language) {
     javascript: "js",
     python: "py",
     java: "java",
+    cpp: "cpp"
   };
 
   return extensions[language] || "txt";

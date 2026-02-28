@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useNavigate, useParams } from "react-router";
 import { PROBLEMS } from "../data/problems";
 import Navbar from "../components/Navbar";
@@ -11,32 +11,57 @@ import { executeCode } from "../lib/piston";
 
 import toast from "react-hot-toast";
 import confetti from "canvas-confetti";
+import { Loader2Icon } from "lucide-react";
 
 function ProblemPage() {
   const { id } = useParams();
   const navigate = useNavigate();
 
+  const [dynamicProblems, setDynamicProblems] = useState({});
+  const [isLoading, setIsLoading] = useState(true);
+
   const [currentProblemId, setCurrentProblemId] = useState("two-sum");
-  const [selectedLanguage, setSelectedLanguage] = useState("javascript");
-  const [code, setCode] = useState(PROBLEMS[currentProblemId].starterCode.javascript);
+  const [selectedLanguage, setSelectedLanguage] = useState("java");
+  const [code, setCode] = useState("");
   const [output, setOutput] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
 
-  const currentProblem = PROBLEMS[currentProblemId];
-
-  // update problem when URL param changes
   useEffect(() => {
-    if (id && PROBLEMS[id]) {
+    const fetchDynamicProblems = async () => {
+      try {
+        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
+        const res = await fetch(`${API_URL}/problems`);
+        const data = await res.json();
+        if (data.success && data.problems) {
+          setDynamicProblems(data.problems);
+        }
+      } catch (err) {
+        console.error("Error fetching dynamic problems:", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchDynamicProblems();
+  }, []);
+
+  const combinedProblems = useMemo(() => ({ ...PROBLEMS, ...dynamicProblems }), [dynamicProblems]);
+  const currentProblem = combinedProblems[currentProblemId];
+
+  // update problem when URL param or problems change
+  useEffect(() => {
+    if (id && combinedProblems[id]) {
       setCurrentProblemId(id);
-      setCode(PROBLEMS[id].starterCode[selectedLanguage]);
+      setCode(combinedProblems[id].starterCode[selectedLanguage]);
       setOutput(null);
     }
-  }, [id, selectedLanguage]);
+  }, [id, selectedLanguage, combinedProblems]);
 
   const handleLanguageChange = (e) => {
     const newLang = e.target.value;
     setSelectedLanguage(newLang);
-    setCode(currentProblem.starterCode[newLang]);
+    if (currentProblem) {
+      setCode(currentProblem.starterCode[newLang]);
+    }
     setOutput(null);
   };
 
@@ -106,6 +131,15 @@ function ProblemPage() {
     }
   };
 
+  if (isLoading || !currentProblem) {
+    return (
+      <div className="min-h-screen bg-base-200 flex flex-col items-center justify-center">
+        <Loader2Icon className="size-12 animate-spin text-primary" />
+        <p className="mt-4 text-base-content/70">Loading problem data...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="h-screen bg-base-100 flex flex-col">
       <Navbar />
@@ -118,7 +152,7 @@ function ProblemPage() {
               problem={currentProblem}
               currentProblemId={currentProblemId}
               onProblemChange={handleProblemChange}
-              allProblems={Object.values(PROBLEMS)}
+              allProblems={Object.values(combinedProblems)}
             />
           </Panel>
 

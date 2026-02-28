@@ -3,31 +3,63 @@ import Session from "../models/Session.js";
 
 export async function createSession(req, res) {
   try {
-    const { problem, difficulty } = req.body;
+    const { problem, difficulty, type = "technical", jobRole, level, topics } = req.body;
     const userId = req.user._id;
     const clerkId = req.user.clerkId;
 
-    if (!problem || !difficulty) {
-      return res.status(400).json({ message: "Problem and difficulty are required" });
+    if (type === "technical") {
+      if (!problem || !difficulty) {
+        return res.status(400).json({ message: "Problem and difficulty are required for technical sessions" });
+      }
+    } else if (type === "managerial") {
+      if (!jobRole || !level || !topics) {
+        return res.status(400).json({ message: "Job Role, Level, and Topics are required for managerial sessions" });
+      }
+    } else {
+      return res.status(400).json({ message: "Invalid session type" });
     }
 
     // generate a unique call id for stream video
     const callId = `session_${Date.now()}_${Math.random().toString(36).substring(7)}`;
 
+    // build session payload
+    const sessionData = {
+      host: userId,
+      callId,
+      type,
+    };
+
+    if (type === "technical") {
+      sessionData.problem = problem;
+      sessionData.difficulty = difficulty;
+    } else {
+      sessionData.jobRole = jobRole;
+      sessionData.level = level;
+      sessionData.topics = topics;
+    }
+
     // create session in db
-    const session = await Session.create({ problem, difficulty, host: userId, callId });
+    const session = await Session.create(sessionData);
+
+    const streamCustomData = {
+      type,
+      sessionId: session._id.toString(),
+      ...(type === "technical" ? { problem, difficulty } : { jobRole, level, topics })
+    };
 
     // create stream video call
     await streamClient.video.call("default", callId).getOrCreate({
       data: {
         created_by_id: clerkId,
-        custom: { problem, difficulty, sessionId: session._id.toString() },
+        custom: streamCustomData,
       },
     });
 
+    const channelName = type === "technical" ? `${problem} Session` : `Managerial Interview (${jobRole})`;
+
     // chat messaging
     const channel = chatClient.channel("messaging", callId, {
-      name: `${problem} Session`,
+      name: channelName,
       created_by_id: clerkId,
       members: [clerkId],
     });
@@ -159,6 +191,109 @@ export async function endSession(req, res) {
     res.status(200).json({ session, message: "Session ended successfully" });
   } catch (error) {
     console.log("Error in endSession controller:", error.message);
+    res.status(500).json({ message: "Internal Server Error" });
+  }
+}
+
+export async function deleteSession(req, res) {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id;
+
+    const session = await Session.findById(id);
+
+    if (!session) return res.status(404).json({ message: "Session not found" });
+
+    // check if user is the host
+    if (session.host.toString() !== userId.toString()) {
+      return res.status(403).json({ message: "Only the host can delete the session" });
+    }
+
+    await Session.findByIdAndDelete(id);
+
+    res.status(200).json({ message: "Session deleted successfully" });
+  } catch (error) {
+    console.log("Error in deleteSession controller:", error.message);
+    res.status(500).json({ message: "Internal Server Error" });
+  }
+}
+
+import { OpenRouter } from "@openrouter/sdk";
+
+export async function handleAiInterviewChat(req, res) {
+  try {
+    const { id: sessionId } = req.params;
+    const { message, history } = req.body;
+
+    const session = await Session.findById(sessionId);
+    if (!session || session.type !== "managerial") {
+      return res.status(400).json({ message: "Invalid session or not a managerial session" });
+    }
+
+    const apiKey = process.env.OPENROUTER_API_KEY;
+    if (!apiKey) {
+      return res.status(500).json({ message: "OPENROUTER_API_KEY is not configured" });
+    }
+
+    const openrouter = new OpenRouter({ apiKey });
+
+    const systemPrompt = `
+You are an expert ${session.jobRole} interviewer conducting a managerial/technical interview for a ${session.level} level candidate. 
+The topics for this interview are: ${session.topics}.
+
+You are engaged in a back-and-forth conversation. 
+The candidate has just answered your previous question, or this is the very first interaction.
+
+Your task:
+1. Briefly evaluate their latest answer in 1-2 sentences (this is private for the host). If this is the start of the interview, evaluation can be "Interview started".
+2. Generate the next interview question to ask them based on their response or move to the next topic. Keep questions conversational and realistic.
+
+Return ONLY a JSON object with this exact structure, do not wrap it in markdown blockticks:
+{
+  "evaluation": "Private feedback on the candidate's last answer. Mention what was good or missing.",
+  "rating": "A score out of 10 for the latest answer (e.g., '8/10')",
+  "nextQuestion": "The exact text of the next question you want to ask the candidate."
+}
+`;
+
+    const conversationContext = (history || []).map(h => `${h.role === 'model' ? 'Interviewer' : 'Candidate'}: ${h.text}`).join('\n');
+
+    const fullPrompt = `${systemPrompt}\n\nHere is the conversation so far:\n${conversationContext}\n\nCandidate's latest answer: ${message || "Hello, I am ready to start."}\n\nGenerate the JSON feedback and next question now. Return only JSON.`;
+
+    const stream = await openrouter.chat.send({
+      chatGenerationParams: {
+        model: "nvidia/nemotron-3-nano-30b-a3b:free",
+        messages: [
+          {
+            role: "user",
+            content: fullPrompt
+          }
+        ],
+        stream: true
+      }
+    });
+
+    let responseText = "";
+    for await (const chunk of stream) {
+      const content = chunk.choices[0]?.delta?.content;
+      if (content) {
+        responseText += content;
+      }
+    }
+
+    let jsonStr = responseText.trim();
+    if (jsonStr.startsWith("\`\`\`json")) {
+      jsonStr = jsonStr.replace(/^\`\`\`json\n?/, "").replace(/\n?\`\`\`$/, "");
+    } else if (jsonStr.startsWith("\`\`\`")) {
+      jsonStr = jsonStr.replace(/^\`\`\`\n?/, "").replace(/\n?\`\`\`$/, "");
+    }
+
+    const responseData = JSON.parse(jsonStr);
+
+    res.status(200).json(responseData);
+
+  } catch (error) {
+    console.log("Error in handleAiInterviewChat:", error.message);
     res.status(500).json({ message: "Internal Server Error" });
   }
 }

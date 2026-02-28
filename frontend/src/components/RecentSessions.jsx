@@ -1,8 +1,11 @@
-import { Code2, Clock, Users, Trophy, Loader } from "lucide-react";
+import { Code2, Clock, Users, Trophy, Loader, Trash2 } from "lucide-react";
 import { getDifficultyBadgeClass } from "../lib/utils";
 import { formatDistanceToNow } from "date-fns";
 
+import { useDeleteSession } from "../hooks/useSessions";
+
 function RecentSessions({ sessions, isLoading }) {
+  const deleteSessionMutation = useDeleteSession();
   return (
     <div className="card bg-base-100 border-2 border-accent/20 hover:border-accent/30 mt-8">
       <div className="card-body">
@@ -22,11 +25,10 @@ function RecentSessions({ sessions, isLoading }) {
             sessions.map((session) => (
               <div
                 key={session._id}
-                className={`card relative ${
-                  session.status === "active"
+                className={`card relative ${session.status === "active"
                     ? "bg-success/10 border-success/30 hover:border-success/60"
                     : "bg-base-200 border-base-300 hover:border-primary/30"
-                }`}
+                  }`}
               >
                 {session.status === "active" && (
                   <div className="absolute top-3 right-3">
@@ -40,11 +42,10 @@ function RecentSessions({ sessions, isLoading }) {
                 <div className="card-body p-5">
                   <div className="flex items-start gap-3 mb-4">
                     <div
-                      className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                        session.status === "active"
+                      className={`w-12 h-12 rounded-xl flex items-center justify-center ${session.status === "active"
                           ? "bg-gradient-to-br from-success to-success/70"
                           : "bg-gradient-to-br from-primary to-secondary"
-                      }`}
+                        }`}
                     >
                       <Code2 className="w-6 h-6 text-white" />
                     </div>
@@ -77,10 +78,26 @@ function RecentSessions({ sessions, isLoading }) {
                   </div>
 
                   <div className="flex items-center justify-between pt-3 border-t border-base-300">
-                    <span className="text-xs font-semibold opacity-80 uppercase">Completed</span>
-                    <span className="text-xs opacity-40">
-                      {new Date(session.updatedAt).toLocaleDateString()}
-                    </span>
+                    <div>
+                      <span className="text-xs font-semibold opacity-80 uppercase block">Completed</span>
+                      <span className="text-xs opacity-40">
+                        {new Date(session.updatedAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    {session.status === "completed" && (
+                      <button
+                        onClick={() => {
+                          if (confirm("Are you sure you want to delete this session?")) {
+                            deleteSessionMutation.mutate(session._id);
+                          }
+                        }}
+                        disabled={deleteSessionMutation.isPending}
+                        className="btn btn-ghost btn-sm text-error hover:bg-error/10"
+                        title="Delete session"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
