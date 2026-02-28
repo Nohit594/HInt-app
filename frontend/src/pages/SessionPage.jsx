@@ -7,7 +7,7 @@ import { executeCode } from "../lib/piston";
 import Navbar from "../components/Navbar";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { getDifficultyBadgeClass } from "../lib/utils";
-import { Loader2Icon, LogOutIcon, PhoneOffIcon, Trash2Icon } from "lucide-react";
+import { Loader2Icon, LogOutIcon, PhoneOffIcon, Trash2Icon, ShieldAlertIcon, Maximize2Icon } from "lucide-react";
 import CodeEditorPanel from "../components/CodeEditorPanel";
 import OutputPanel from "../components/OutputPanel";
 
@@ -26,6 +26,11 @@ function SessionPage() {
   const { user } = useUser();
   const [output, setOutput] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
+
+  // Anti-cheat state (candidate only)
+  const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showCopyWarning, setShowCopyWarning] = useState(false);
 
   const { data: sessionData, isLoading: loadingSession, refetch } = useSessionById(id);
 
@@ -165,6 +170,71 @@ function SessionPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [problemData]);
 
+  // ─── ANTI-CHEAT: Fullscreen enforcement (candidate only) ───────────────────
+  useEffect(() => {
+    if (!isParticipant || loadingSession) return;
+
+    const requestFs = () => {
+      const el = document.documentElement;
+      if (el.requestFullscreen) el.requestFullscreen();
+    };
+
+    const handleFsChange = () => {
+      const inFs = !!document.fullscreenElement;
+      setIsFullscreen(inFs);
+      if (!inFs) {
+        toast("⚠️ Fullscreen exited! Please return to fullscreen.", {
+          icon: "🛡️",
+          duration: 5000,
+        });
+      }
+    };
+
+    requestFs();
+    document.addEventListener("fullscreenchange", handleFsChange);
+    return () => document.removeEventListener("fullscreenchange", handleFsChange);
+  }, [isParticipant, loadingSession]);
+
+  // ─── ANTI-CHEAT: Tab-switch detection (candidate only) ─────────────────────
+  useEffect(() => {
+    if (!isParticipant) return;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        setTabSwitchCount((prev) => {
+          const next = prev + 1;
+          toast.error(`⚠️ Tab switch detected! (${next} violation${next > 1 ? "s" : ""})`, {
+            duration: 5000,
+          });
+          return next;
+        });
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [isParticipant]);
+
+  // ─── ANTI-CHEAT: Disable copy/paste on the page for candidates ─────────────
+  useEffect(() => {
+    if (!isParticipant) return;
+
+    const handleCopyPaste = (e) => {
+      e.preventDefault();
+      setShowCopyWarning(true);
+      setTimeout(() => setShowCopyWarning(false), 3000);
+    };
+
+    document.addEventListener("copy", handleCopyPaste);
+    document.addEventListener("paste", handleCopyPaste);
+    document.addEventListener("cut", handleCopyPaste);
+    return () => {
+      document.removeEventListener("copy", handleCopyPaste);
+      document.removeEventListener("paste", handleCopyPaste);
+      document.removeEventListener("cut", handleCopyPaste);
+    };
+  }, [isParticipant]);
+
   const handleLanguageChange = (e) => {
     const newLang = e.target.value;
     setSelectedLanguage(newLang);
@@ -264,6 +334,44 @@ function SessionPage() {
   return (
     <div className="h-screen bg-base-100 flex flex-col overflow-hidden">
       <Navbar />
+
+      {/* ─── ANTI-CHEAT WARNING BANNERS ───────────────────────────────────── */}
+      {isParticipant && (
+        <>
+          {/* Fullscreen exited banner */}
+          {!isFullscreen && !loadingSession && (
+            <div className="bg-error/90 text-error-content px-4 py-2 flex items-center justify-between gap-4 text-sm font-medium z-50">
+              <div className="flex items-center gap-2">
+                <ShieldAlertIcon className="size-4 shrink-0" />
+                <span>Anti-cheat: Fullscreen is required during this interview.</span>
+              </div>
+              <button
+                className="btn btn-xs btn-error-content border border-error-content/40 gap-1"
+                onClick={() => document.documentElement.requestFullscreen?.()}
+              >
+                <Maximize2Icon className="size-3" />
+                Re-enter Fullscreen
+              </button>
+            </div>
+          )}
+
+          {/* Tab switch count banner */}
+          {tabSwitchCount > 0 && (
+            <div className="bg-warning/90 text-warning-content px-4 py-1.5 flex items-center gap-2 text-sm font-medium z-50">
+              <ShieldAlertIcon className="size-4 shrink-0" />
+              <span>Tab switch violations: <strong>{tabSwitchCount}</strong>. This is being recorded.</span>
+            </div>
+          )}
+
+          {/* Copy-paste warning */}
+          {showCopyWarning && (
+            <div className="bg-error text-error-content px-4 py-1.5 flex items-center gap-2 text-sm font-medium z-50 animate-pulse">
+              <ShieldAlertIcon className="size-4 shrink-0" />
+              <span>Copy/paste is disabled during this interview.</span>
+            </div>
+          )}
+        </>
+      )}
 
       <div className="flex-1 min-h-0 overflow-hidden">
         <PanelGroup direction="horizontal" key={session?.type || "loading"} className="h-full">
