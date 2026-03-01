@@ -1,10 +1,11 @@
 import express from "express";
 import { generateProblem, deleteProblem, getProblems } from "../controllers/problemController.js";
+import { protectRoute } from "../middleware/protectRoute.js";
 
 const router = express.Router();
 
-router.get("/", getProblems);
-router.post("/generate", generateProblem);
-router.delete("/:id", deleteProblem);
+router.get("/", protectRoute, getProblems);
+router.post("/generate", protectRoute, generateProblem);
+router.delete("/:id", protectRoute, deleteProblem);
 
 export default router;

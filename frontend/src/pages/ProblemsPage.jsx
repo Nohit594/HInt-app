@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router";
 import Navbar from "../components/Navbar";
+import axiosInstance from "../lib/axios";
 
 import { PROBLEMS } from "../data/problems";
 import { ChevronRightIcon, Code2Icon, PlusIcon, TrashIcon, BrainCircuitIcon, SearchCodeIcon, WandSparklesIcon, DatabaseIcon, CheckCircle2Icon } from "lucide-react";
@@ -97,10 +98,10 @@ function GeneratingOverlay() {
             <div
               key={i}
               className={`flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium transition-all duration-300 border ${isActive
-                  ? "bg-primary/20 border-primary/50 text-primary scale-105"
-                  : isDone
-                    ? "bg-success/10 border-success/30 text-success"
-                    : "bg-base-300/40 border-base-300 text-base-content/30"
+                ? "bg-primary/20 border-primary/50 text-primary scale-105"
+                : isDone
+                  ? "bg-success/10 border-success/30 text-success"
+                  : "bg-base-300/40 border-base-300 text-base-content/30"
                 }`}
             >
               {isDone ? (
@@ -136,9 +137,7 @@ function ProblemsPage() {
   useEffect(() => {
     const fetchDynamicProblems = async () => {
       try {
-        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
-        const res = await fetch(`${API_URL}/problems`);
-        const data = await res.json();
+        const { data } = await axiosInstance.get("/problems");
         if (data.success && data.problems) {
           setDynamicProblems(data.problems);
         }
@@ -158,14 +157,11 @@ function ProblemsPage() {
     if (!window.confirm("Are you sure you want to delete this added problem?")) return;
 
     try {
-      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
-      const res = await fetch(`${API_URL}/problems/${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to delete problem");
+      const { data } = await axiosInstance.delete(`/problems/${id}`);
       toast.success("Problem deleted successfully");
       setTimeout(() => window.location.reload(), 1000);
     } catch (err) {
-      toast.error(err.message);
+      toast.error(err.response?.data?.error || err.message);
     }
   };
 
@@ -301,22 +297,19 @@ function ProblemsPage() {
                       if (!url) return toast.error("Please enter a URL");
                       setIsLoading(true);
                       try {
-                        const API_URL =
-                          import.meta.env.VITE_API_URL || "http://localhost:3000/api";
-                        const response = await fetch(`${API_URL}/problems/generate`, {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ url }),
-                        });
-                        const data = await response.json();
-                        if (!response.ok) throw new Error(data.error || "Failed to generate problem");
-                        toast.success(`Successfully added problem: ${data.problem.title}`);
+                        // Always show the loading overlay for at least 10s
+                        // (so cached results feel the same as AI-generated ones)
+                        const [{ data }] = await Promise.all([
+                          axiosInstance.post("/problems/generate", { url }),
+                          new Promise((resolve) => setTimeout(resolve, 10000)),
+                        ]);
+                        toast.success(`"${data.problem.title}" added to your library!`);
                         setIsModalOpen(false);
                         setUrl("");
                         setTimeout(() => window.location.reload(), 1500);
                       } catch (error) {
                         console.error("Error generating problem:", error);
-                        toast.error(error.message);
+                        toast.error(error.response?.data?.error || error.message);
                       } finally {
                         setIsLoading(false);
                       }

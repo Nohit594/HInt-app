@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import {
   ArrowRightIcon,
@@ -10,9 +11,11 @@ import {
   ShieldCheckIcon,
   LightbulbIcon,
 } from "lucide-react";
-import { SignInButton } from "@clerk/clerk-react";
+import RoleSelectionModal from "../components/RoleSelectionModal";
 
 function HomePage() {
+  const [showRoleModal, setShowRoleModal] = useState(false);
+
   return (
     <div className="bg-gradient-to-br from-base-100 via-base-200 to-base-300">
       {/* NAVBAR */}
@@ -35,12 +38,13 @@ function HomePage() {
           </Link>
 
           {/* AUTH BTN */}
-          <SignInButton mode="modal">
-            <button className="group px-6 py-3 bg-gradient-to-r from-primary to-secondary rounded-xl text-white font-semibold text-sm shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 flex items-center gap-2">
-              <span>Get Started</span>
-              <ArrowRightIcon className="size-4 group-hover:translate-x-0.5 transition-transform" />
-            </button>
-          </SignInButton>
+          <button
+            onClick={() => setShowRoleModal(true)}
+            className="group px-6 py-3 bg-gradient-to-r from-primary to-secondary rounded-xl text-white font-semibold text-sm shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 flex items-center gap-2"
+          >
+            <span>Get Started</span>
+            <ArrowRightIcon className="size-4 group-hover:translate-x-0.5 transition-transform" />
+          </button>
         </div>
       </nav>
 
@@ -85,12 +89,13 @@ function HomePage() {
 
             {/* CTA Buttons */}
             <div className="flex flex-wrap gap-4">
-              <SignInButton mode="modal">
-                <button className="btn btn-primary btn-lg">
-                  Start an Interview
-                  <ArrowRightIcon className="size-5" />
-                </button>
-              </SignInButton>
+              <button
+                onClick={() => setShowRoleModal(true)}
+                className="btn btn-primary btn-lg"
+              >
+                Start an Interview
+                <ArrowRightIcon className="size-5" />
+              </button>
 
               <button className="btn btn-outline btn-lg">
                 <VideoIcon className="size-5" />
@@ -137,7 +142,6 @@ function HomePage() {
 
         {/* FEATURES GRID */}
         <div className="grid md:grid-cols-3 gap-8">
-          {/* Feature 1 */}
           <div className="card bg-base-100 shadow-xl">
             <div className="card-body items-center text-center">
               <div className="size-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
@@ -150,7 +154,6 @@ function HomePage() {
             </div>
           </div>
 
-          {/* Feature 2 */}
           <div className="card bg-base-100 shadow-xl">
             <div className="card-body items-center text-center">
               <div className="size-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
@@ -163,7 +166,6 @@ function HomePage() {
             </div>
           </div>
 
-          {/* Feature 3 */}
           <div className="card bg-base-100 shadow-xl">
             <div className="card-body items-center text-center">
               <div className="size-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
@@ -176,7 +178,6 @@ function HomePage() {
             </div>
           </div>
 
-          {/* Feature 4 */}
           <div className="card bg-base-100 shadow-xl">
             <div className="card-body items-center text-center">
               <div className="size-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
@@ -189,7 +190,6 @@ function HomePage() {
             </div>
           </div>
 
-          {/* Feature 5 */}
           <div className="card bg-base-100 shadow-xl">
             <div className="card-body items-center text-center">
               <div className="size-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
@@ -202,7 +202,6 @@ function HomePage() {
             </div>
           </div>
 
-          {/* Feature 6 */}
           <div className="card bg-base-100 shadow-xl">
             <div className="card-body items-center text-center">
               <div className="size-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
@@ -216,7 +215,14 @@ function HomePage() {
           </div>
         </div>
       </div>
+
+      {/* Role selection modal */}
+      <RoleSelectionModal
+        isOpen={showRoleModal}
+        onClose={() => setShowRoleModal(false)}
+      />
     </div>
   );
 }
+
 export default HomePage;

@@ -73,9 +73,12 @@ export async function createSession(req, res) {
   }
 }
 
-export async function getActiveSessions(_, res) {
+// PRIVACY: only returns sessions belonging to the requesting interviewer
+export async function getActiveSessions(req, res) {
   try {
-    const sessions = await Session.find({ status: "active" })
+    const userId = req.user._id;
+
+    const sessions = await Session.find({ status: "active", host: userId })
       .populate("host", "name profileImage email clerkId")
       .populate("participant", "name profileImage email clerkId")
       .sort({ createdAt: -1 })
@@ -88,21 +91,44 @@ export async function getActiveSessions(_, res) {
   }
 }
 
+// Interviewer: sessions they hosted (completed)
 export async function getMyRecentSessions(req, res) {
   try {
     const userId = req.user._id;
 
-    // get sessions where user is either host or participant
     const sessions = await Session.find({
       status: "completed",
-      $or: [{ host: userId }, { participant: userId }],
+      host: userId,
     })
+      .populate("host", "name profileImage email clerkId")
+      .populate("participant", "name profileImage email clerkId")
       .sort({ createdAt: -1 })
       .limit(20);
 
     res.status(200).json({ sessions });
   } catch (error) {
     console.log("Error in getMyRecentSessions controller:", error.message);
+    res.status(500).json({ message: "Internal Server Error" });
+  }
+}
+
+// Interviewee: sessions they participated in (completed), with rating
+export async function getMyInterviewSessions(req, res) {
+  try {
+    const userId = req.user._id;
+
+    const sessions = await Session.find({
+      status: "completed",
+      participant: userId,
+    })
+      .populate("host", "name profileImage email clerkId")
+      .populate("participant", "name profileImage email clerkId")
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    res.status(200).json({ sessions });
+  } catch (error) {
+    console.log("Error in getMyInterviewSessions controller:", error.message);
     res.status(500).json({ message: "Internal Server Error" });
   }
 }
@@ -191,6 +217,52 @@ export async function endSession(req, res) {
     res.status(200).json({ session, message: "Session ended successfully" });
   } catch (error) {
     console.log("Error in endSession controller:", error.message);
+    res.status(500).json({ message: "Internal Server Error" });
+  }
+}
+
+// Interviewer rates the interviewee (1-10) — also ends the session
+export async function rateSession(req, res) {
+  try {
+    const { id } = req.params;
+    const { rating } = req.body;
+    const userId = req.user._id;
+
+    if (!rating || rating < 1 || rating > 10) {
+      return res.status(400).json({ message: "Rating must be between 1 and 10" });
+    }
+
+    const session = await Session.findById(id);
+
+    if (!session) return res.status(404).json({ message: "Session not found" });
+
+    if (session.host.toString() !== userId.toString()) {
+      return res.status(403).json({ message: "Only the host can rate the session" });
+    }
+
+    if (session.status === "completed") {
+      return res.status(400).json({ message: "Session is already completed" });
+    }
+
+    // Delete stream video call
+    try {
+      const call = streamClient.video.call("default", session.callId);
+      await call.delete({ hard: true });
+    } catch (_) { /* already deleted or doesn't exist */ }
+
+    // Delete stream chat channel
+    try {
+      const channel = chatClient.channel("messaging", session.callId);
+      await channel.delete();
+    } catch (_) { /* already deleted */ }
+
+    session.intervieweeRating = Number(rating);
+    session.status = "completed";
+    await session.save();
+
+    res.status(200).json({ session, message: "Session rated and ended successfully" });
+  } catch (error) {
+    console.log("Error in rateSession controller:", error.message);
     res.status(500).json({ message: "Internal Server Error" });
   }
 }

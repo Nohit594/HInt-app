@@ -2,12 +2,13 @@ import { useUser } from "@clerk/clerk-react";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useEndSession, useJoinSession, useSessionById, useDeleteSession } from "../hooks/useSessions";
+import RatingModal from "../components/RatingModal";
 import { PROBLEMS } from "../data/problems";
 import { executeCode } from "../lib/piston";
 import Navbar from "../components/Navbar";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { getDifficultyBadgeClass } from "../lib/utils";
-import { Loader2Icon, LogOutIcon, PhoneOffIcon, Trash2Icon, ShieldAlertIcon, Maximize2Icon } from "lucide-react";
+import { Loader2Icon, LogOutIcon, PhoneOffIcon, Trash2Icon, ShieldAlertIcon, Maximize2Icon, Share2Icon, CheckIcon } from "lucide-react";
 import CodeEditorPanel from "../components/CodeEditorPanel";
 import OutputPanel from "../components/OutputPanel";
 
@@ -37,6 +38,8 @@ function SessionPage() {
   const joinSessionMutation = useJoinSession();
   const endSessionMutation = useEndSession();
   const deleteSessionMutation = useDeleteSession();
+  const [showRatingModal, setShowRatingModal] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const session = sessionData?.session;
   const isHost = session?.host?.clerkId === user?.id;
@@ -159,8 +162,12 @@ function SessionPage() {
   useEffect(() => {
     if (!session || loadingSession) return;
 
-    if (session.status === "completed") navigate("/dashboard");
-  }, [session, loadingSession, navigate]);
+    if (session.status === "completed") {
+      // interviewees go to their own dashboard
+      if (isParticipant) navigate("/interviewee-dashboard");
+      else navigate("/dashboard");
+    }
+  }, [session, loadingSession, navigate, isParticipant]);
 
   // update code when problem loads (but not on language change, which is handled manually/remotely)
   useEffect(() => {
@@ -310,10 +317,26 @@ function SessionPage() {
   };
 
   const handleEndSession = () => {
-    if (confirm("Are you sure you want to end this session? All participants will be notified.")) {
-      // this will navigate the HOST to dashboard
-      endSessionMutation.mutate(id, { onSuccess: () => navigate("/dashboard") });
-    }
+    // Show rating modal — it will rate + end in one step
+    setShowRatingModal(true);
+  };
+
+  const handleShareSession = () => {
+    const url = window.location.href;
+    navigator.clipboard.writeText(url).then(() => {
+      setLinkCopied(true);
+      toast.success("Session link copied to clipboard!");
+      setTimeout(() => setLinkCopied(false), 2500);
+    }).catch(() => {
+      // Fallback for browsers without clipboard API
+      const input = document.createElement("input");
+      input.value = url;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand("copy");
+      document.body.removeChild(input);
+      toast.success("Session link copied!");
+    });
   };
 
   const handleDeleteSession = async () => {
@@ -406,9 +429,12 @@ function SessionPage() {
                       <div className="flex items-start justify-between mb-3">
                         <div>
                           <h1 className="text-3xl font-bold text-base-content">
-                            {session?.problem || "Loading..."}
+                            {/* Interviewees only see the session type, not the problem name */}
+                            {isHost
+                              ? session?.problem || "Loading..."
+                              : "Technical Interview"}
                           </h1>
-                          {problemData?.category && (
+                          {isHost && problemData?.category && (
                             <p className="text-base-content/60 mt-1">{problemData.category}</p>
                           )}
                           <p className="text-base-content/60 mt-2">
@@ -418,14 +444,34 @@ function SessionPage() {
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <span
-                            className={`badge badge-lg ${getDifficultyBadgeClass(
-                              session?.difficulty
-                            )}`}
-                          >
-                            {session?.difficulty?.slice(0, 1).toUpperCase() +
-                              session?.difficulty?.slice(1) || "Easy"}
-                          </span>
+                          {/* Difficulty badge — host only */}
+                          {isHost && (
+                            <span
+                              className={`badge badge-lg ${getDifficultyBadgeClass(
+                                session?.difficulty
+                              )}`}
+                            >
+                              {session?.difficulty?.slice(0, 1).toUpperCase() +
+                                session?.difficulty?.slice(1) || "Easy"}
+                            </span>
+                          )}
+                          {/* Share button — visible to everyone when session is active */}
+                          {session?.status === "active" && (
+                            <button
+                              onClick={handleShareSession}
+                              className={`btn btn-sm gap-2 transition-all duration-200 ${linkCopied
+                                ? "btn-success"
+                                : "btn-outline btn-primary"
+                                }`}
+                            >
+                              {linkCopied ? (
+                                <CheckIcon className="w-4 h-4" />
+                              ) : (
+                                <Share2Icon className="w-4 h-4" />
+                              )}
+                              {linkCopied ? "Copied!" : "Share Link"}
+                            </button>
+                          )}
                           {isHost && session?.status === "active" && (
                             <>
                               <button
@@ -462,8 +508,8 @@ function SessionPage() {
                     </div>
 
                     <div className="p-6 space-y-6">
-                      {/* problem desc */}
-                      {problemData?.description && (
+                      {/* problem desc — hidden from interviewees */}
+                      {problemData?.description && isHost && (
                         <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
                           <h2 className="text-xl font-bold mb-4 text-base-content">Description</h2>
                           <div className="space-y-3 text-base leading-relaxed">
@@ -477,8 +523,26 @@ function SessionPage() {
                         </div>
                       )}
 
-                      {/* examples section */}
-                      {problemData?.examples && problemData.examples.length > 0 && (
+                      {/* Interviewee sees a clean card instead of problem details */}
+                      {!isHost && (
+                        <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-primary/20">
+                          <div className="flex items-center gap-3 mb-3">
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
+                              <span className="text-white text-lg">💻</span>
+                            </div>
+                            <div>
+                              <h2 className="text-xl font-bold text-base-content">Technical Interview</h2>
+                              <p className="text-sm text-base-content/50">Solve the problem in the editor</p>
+                            </div>
+                          </div>
+                          <p className="text-base-content/70 text-sm leading-relaxed">
+                            Your interviewer has selected a coding problem for you. Use the editor below to write and run your solution. The interviewer can see your code in real-time.
+                          </p>
+                        </div>
+                      )}
+
+                      {/* examples section — hidden from interviewees */}
+                      {isHost && problemData?.examples && problemData.examples.length > 0 && (
                         <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
                           <h2 className="text-xl font-bold mb-4 text-base-content">Examples</h2>
 
@@ -517,8 +581,8 @@ function SessionPage() {
                         </div>
                       )}
 
-                      {/* Constraints */}
-                      {problemData?.constraints && problemData.constraints.length > 0 && (
+                      {/* Constraints — hidden from interviewees */}
+                      {isHost && problemData?.constraints && problemData.constraints.length > 0 && (
                         <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
                           <h2 className="text-xl font-bold mb-4 text-base-content">Constraints</h2>
                           <ul className="space-y-2 text-base-content/90">
@@ -598,6 +662,20 @@ function SessionPage() {
           </Panel>
         </PanelGroup>
       </div>
+
+      {/* Rating Modal — opened by host clicking End Session */}
+      <RatingModal
+        isOpen={showRatingModal}
+        sessionId={id}
+        candidateName={session?.participant?.name}
+        onClose={() => {
+          setShowRatingModal(false);
+          // If they skip rating, end session the traditional way
+          if (confirm("Skip rating and end session anyway?")) {
+            endSessionMutation.mutate(id, { onSuccess: () => navigate("/dashboard") });
+          }
+        }}
+      />
     </div>
   );
 }

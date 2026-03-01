@@ -4,11 +4,47 @@ import Problem from "../models/Problem.js";
 export const generateProblem = async (req, res) => {
   try {
     const { url } = req.body;
+    const userId = req.user._id;
 
     if (!url) {
       return res.status(400).json({ error: "URL is required" });
     }
 
+    // ── Step 1: Check DB first — exact URL match, then slug fallback ─────
+    // Normalise the URL for consistent matching (strip trailing slash, lowercase)
+    const normalizedUrl = url.trim().replace(/\/+$/, "").toLowerCase();
+
+    // Extract slug from URL path: /problems/valid-parentheses/...
+    const urlSlugMatch = url.match(/\/problems\/([^/?#]+)/i);
+    const urlSlug = urlSlugMatch ? urlSlugMatch[1].toLowerCase() : null;
+
+    const existing = await Problem.findOne({
+      isAddedByUser: true,
+      $or: [
+        // 1️⃣ Exact URL match (most reliable — added when problem was first generated)
+        { sourceUrl: normalizedUrl },
+        // 2️⃣ Slug match — catches older records that pre-date sourceUrl
+        ...(urlSlug
+          ? [
+            { id: urlSlug },
+            { id: { $regex: `^${urlSlug}`, $options: "i" } },
+          ]
+          : []),
+      ],
+    });
+
+    if (existing) {
+      // Problem already in DB — just grant this user access, skip AI entirely
+      const updated = await Problem.findOneAndUpdate(
+        { _id: existing._id },
+        { $addToSet: { ownedBy: userId } },
+        { new: true }
+      );
+      console.log(`✅ Cache hit: '${existing.id}' — granted access to ${userId} (no AI call)`);
+      return res.status(200).json({ success: true, problem: updated, cached: true });
+    }
+
+    // ── Step 2: Not in DB — call AI to generate it ────────────────────────
     const apiKey = process.env.OPENROUTER_API_KEY;
     if (!apiKey) {
       return res.status(500).json({ error: "OPENROUTER_API_KEY is not configured in .env" });
@@ -70,18 +106,43 @@ JSON Structure:
 }
 `;
 
-    const stream = await openrouter.chat.send({
-      chatGenerationParams: {
-        model: "stepfun/step-3.5-flash:free",
-        messages: [
-          {
-            role: "user",
-            content: prompt
-          }
-        ],
-        stream: true
+    // Fallback model list — tried in order if previous one is rate-limited (429)
+    const MODELS = [
+      "stepfun/step-3.5-flash:free",
+      "google/gemma-3-27b-it:free",
+      "meta-llama/llama-4-scout:free",
+      "microsoft/phi-4-reasoning-plus:free",
+      "deepseek/deepseek-r1-zero:free",
+    ];
+
+    let stream = null;
+    let lastError = null;
+
+    for (const model of MODELS) {
+      try {
+        console.log(`Trying model: ${model}`);
+        stream = await openrouter.chat.send({
+          chatGenerationParams: {
+            model,
+            messages: [{ role: "user", content: prompt }],
+            stream: true,
+          },
+        });
+        break; // success — stop trying
+      } catch (err) {
+        const status = err?.rawResponse?.status || err?.status;
+        if (status === 429) {
+          console.warn(`Model ${model} rate-limited, trying next...`);
+          lastError = err;
+          continue;
+        }
+        throw err; // non-rate-limit error — bubble up
       }
-    });
+    }
+
+    if (!stream) {
+      throw lastError || new Error("All AI models are currently rate-limited. Please try again in a moment.");
+    }
 
     let responseText = "";
     for await (const chunk of stream) {
@@ -105,15 +166,29 @@ JSON Structure:
     }
 
     problemData.isAddedByUser = true;
+    // Store the normalized source URL so future requests for the same URL
+    // get an instant cache-hit without calling the AI again
+    problemData.sourceUrl = normalizedUrl;
 
-    // Save to MongoDB instead of local files
-    const newProblem = await Problem.findOneAndUpdate(
-      { id: problemData.id },
-      problemData,
+    // Use the original AI-generated id (no user suffix)
+    const problemId = problemData.id;
+
+    // Separate ownedBy from the insert payload — MongoDB cannot apply
+    // $setOnInsert and $addToSet to the same field in one operation.
+    const { ownedBy: _ignored, ...insertPayload } = problemData;
+
+    const savedProblem = await Problem.findOneAndUpdate(
+      { id: problemId },
+      {
+        // On INSERT: write all problem fields (ownedBy excluded)
+        $setOnInsert: insertPayload,
+        // Always: add this user (no-op if already present)
+        $addToSet: { ownedBy: userId },
+      },
       { new: true, upsert: true }
     );
 
-    res.status(200).json({ success: true, problem: newProblem });
+    res.status(200).json({ success: true, problem: savedProblem });
   } catch (error) {
     console.error("Error generating problem:", error);
     res.status(500).json({ error: error.message || "Failed to generate problem" });
@@ -122,8 +197,16 @@ JSON Structure:
 
 export const getProblems = async (req, res) => {
   try {
-    const dynamicProblems = await Problem.find({});
-    // We send an object map of id -> problem to easily merge with frontend static map
+    const userId = req.user._id;
+
+    // Return public demo problems OR problems this user owns
+    const dynamicProblems = await Problem.find({
+      $or: [
+        { isAddedByUser: false },
+        { isAddedByUser: true, ownedBy: userId },
+      ],
+    });
+
     const problemMap = {};
     dynamicProblems.forEach((p) => {
       problemMap[p.id] = p;
@@ -139,17 +222,29 @@ export const getProblems = async (req, res) => {
 export const deleteProblem = async (req, res) => {
   try {
     const { id } = req.params;
+    const userId = req.user._id;
+
     if (!id) {
       return res.status(400).json({ error: "Problem ID is required" });
     }
 
-    const deleted = await Problem.findOneAndDelete({ id, isAddedByUser: true });
+    // Remove this user from ownedBy
+    const problem = await Problem.findOneAndUpdate(
+      { id, isAddedByUser: true, ownedBy: userId },
+      { $pull: { ownedBy: userId } },
+      { new: true }
+    );
 
-    if (!deleted) {
-      return res.status(404).json({ error: "Problem not found or cannot be deleted." });
+    if (!problem) {
+      return res.status(404).json({ error: "Problem not found or you don't have permission." });
     }
 
-    res.status(200).json({ success: true, message: "Problem deleted successfully" });
+    // If no one owns it anymore, hard-delete the document
+    if (problem.ownedBy.length === 0) {
+      await Problem.deleteOne({ id });
+    }
+
+    res.status(200).json({ success: true, message: "Problem removed successfully" });
   } catch (error) {
     console.error("Error deleting problem:", error);
     res.status(500).json({ error: error.message || "Failed to delete problem" });

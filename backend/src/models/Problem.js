@@ -31,16 +31,29 @@ const problemSchema = new mongoose.Schema({
     ],
     constraints: [String],
     starterCode: {
-        type: Object, // Map of language -> code string
+        type: Object,
         required: true,
     },
     expectedOutput: {
-        type: Object, // Map of language -> output string
+        type: Object,
         required: true,
     },
     isAddedByUser: {
         type: Boolean,
         default: false,
+    },
+    // Array of user ObjectIds who own / have access to this problem
+    // (replaces single createdBy so the same problem isn't duplicated per user)
+    ownedBy: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+        },
+    ],
+    // Original URL this problem was generated from (used for cache-hit matching)
+    sourceUrl: {
+        type: String,
+        default: null,
     },
 }, { timestamps: true });
 

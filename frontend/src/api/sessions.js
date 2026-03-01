@@ -40,4 +40,12 @@ export const sessionApi = {
     const response = await axiosInstance.post(`/sessions/${id}/ai-chat`, data);
     return response.data;
   },
+  rateSession: async (id, rating) => {
+    const response = await axiosInstance.post(`/sessions/${id}/rate`, { rating });
+    return response.data;
+  },
+  getMyInterviewSessions: async () => {
+    const response = await axiosInstance.get("/sessions/my-interviews");
+    return response.data;
+  },
 };

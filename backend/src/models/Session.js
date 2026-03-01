@@ -23,6 +23,12 @@ const sessionSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    intervieweeRating: {
+      type: Number,
+      min: 1,
+      max: 10,
+      default: null,
+    },
     problem: {
       type: String,
       required: function () { return this.type === "technical"; },

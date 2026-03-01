@@ -89,3 +89,26 @@ export const useSendAiMessage = () => {
 
   return result;
 };
+
+export const useRateSession = () => {
+  const queryClient = useQueryClient();
+  const result = useMutation({
+    mutationKey: ["rateSession"],
+    mutationFn: ({ id, rating }) => sessionApi.rateSession(id, rating),
+    onSuccess: () => {
+      toast.success("Rating submitted!");
+      queryClient.invalidateQueries({ queryKey: ["myRecentSessions"] });
+      queryClient.invalidateQueries({ queryKey: ["activeSessions"] });
+    },
+    onError: (error) => toast.error(error.response?.data?.message || "Failed to submit rating"),
+  });
+  return result;
+};
+
+export const useMyInterviewSessions = () => {
+  const result = useQuery({
+    queryKey: ["myInterviewSessions"],
+    queryFn: sessionApi.getMyInterviewSessions,
+  });
+  return result;
+};

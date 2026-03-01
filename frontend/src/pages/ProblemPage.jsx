@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { useNavigate, useParams } from "react-router";
 import { PROBLEMS } from "../data/problems";
 import Navbar from "../components/Navbar";
+import axiosInstance from "../lib/axios";
 
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import ProblemDescription from "../components/ProblemDescription";
@@ -29,9 +30,7 @@ function ProblemPage() {
   useEffect(() => {
     const fetchDynamicProblems = async () => {
       try {
-        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
-        const res = await fetch(`${API_URL}/problems`);
-        const data = await res.json();
+        const { data } = await axiosInstance.get("/problems");
         if (data.success && data.problems) {
           setDynamicProblems(data.problems);
         }
@@ -47,11 +46,25 @@ function ProblemPage() {
   const combinedProblems = useMemo(() => ({ ...PROBLEMS, ...dynamicProblems }), [dynamicProblems]);
   const currentProblem = combinedProblems[currentProblemId];
 
+  // Resolve starterCode for a given language — handles case mismatch (java vs Java)
+  const getStarterCode = (problem, lang) => {
+    if (!problem?.starterCode) return "";
+    // Exact match first
+    if (problem.starterCode[lang] !== undefined) return problem.starterCode[lang];
+    // Case-insensitive fallback
+    const key = Object.keys(problem.starterCode).find(
+      (k) => k.toLowerCase() === lang.toLowerCase()
+    );
+    if (key) return problem.starterCode[key];
+    // Last resort: first available language
+    return Object.values(problem.starterCode)[0] || "";
+  };
+
   // update problem when URL param or problems change
   useEffect(() => {
     if (id && combinedProblems[id]) {
       setCurrentProblemId(id);
-      setCode(combinedProblems[id].starterCode[selectedLanguage]);
+      setCode(getStarterCode(combinedProblems[id], selectedLanguage));
       setOutput(null);
     }
   }, [id, selectedLanguage, combinedProblems]);
@@ -60,7 +73,7 @@ function ProblemPage() {
     const newLang = e.target.value;
     setSelectedLanguage(newLang);
     if (currentProblem) {
-      setCode(currentProblem.starterCode[newLang]);
+      setCode(getStarterCode(currentProblem, newLang));
     }
     setOutput(null);
   };
