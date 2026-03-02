@@ -72,9 +72,9 @@ function SessionPage() {
 
   const combinedProblems = useMemo(() => ({ ...PROBLEMS, ...dynamicProblems }), [dynamicProblems]);
 
-  // find the problem data based on session problem title
+  // find the problem data based on session problem title or id
   const problemData = session?.problem
-    ? Object.values(combinedProblems).find((p) => p.title === session.problem)
+    ? Object.values(combinedProblems).find((p) => p.title === session.problem || p.id === session.problem)
     : null;
 
   const [selectedLanguage, setSelectedLanguage] = useState("java");
@@ -444,17 +444,7 @@ function SessionPage() {
                         </div>
 
                         <div className="flex items-center gap-3">
-                          {/* Difficulty badge — host only */}
-                          {isHost && (
-                            <span
-                              className={`badge badge-lg ${getDifficultyBadgeClass(
-                                session?.difficulty
-                              )}`}
-                            >
-                              {session?.difficulty?.slice(0, 1).toUpperCase() +
-                                session?.difficulty?.slice(1) || "Easy"}
-                            </span>
-                          )}
+                          {/* Difficulty badge removed as requested */}
                           {/* Share button — visible to everyone when session is active */}
                           {session?.status === "active" && (
                             <button
