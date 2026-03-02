@@ -36,6 +36,13 @@ function useStreamClient(session, loadingSession, isHost, isParticipant) {
 
         videoCall = client.call("default", session.callId);
         await videoCall.join({ create: true });
+
+        try {
+          await videoCall.microphone.disable();
+        } catch (err) {
+          console.error("Failed to mute mic on join", err);
+        }
+
         setCall(videoCall);
 
         const apiKey = import.meta.env.VITE_STREAM_API_KEY;
