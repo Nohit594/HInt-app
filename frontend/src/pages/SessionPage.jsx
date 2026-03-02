@@ -5,6 +5,7 @@ import { useEndSession, useJoinSession, useSessionById, useDeleteSession } from 
 import RatingModal from "../components/RatingModal";
 import { PROBLEMS } from "../data/problems";
 import { executeCode } from "../lib/piston";
+import { axiosInstance } from "../lib/axios";
 import Navbar from "../components/Navbar";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { getDifficultyBadgeClass } from "../lib/utils";
@@ -57,11 +58,9 @@ function SessionPage() {
   useEffect(() => {
     const fetchDynamicProblems = async () => {
       try {
-        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
-        const res = await fetch(`${API_URL}/problems`);
-        const data = await res.json();
-        if (data.success && data.problems) {
-          setDynamicProblems(data.problems);
+        const res = await axiosInstance.get("/problems");
+        if (res.data.success && res.data.problems) {
+          setDynamicProblems(res.data.problems);
         }
       } catch (err) {
         console.error("Error fetching dynamic problems:", err);
