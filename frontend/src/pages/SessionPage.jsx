@@ -5,7 +5,7 @@ import { useEndSession, useJoinSession, useSessionById, useDeleteSession } from 
 import RatingModal from "../components/RatingModal";
 import { PROBLEMS } from "../data/problems";
 import { executeCode } from "../lib/piston";
-import { axiosInstance } from "../lib/axios";
+import axiosInstance from "../lib/axios";
 import Navbar from "../components/Navbar";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { getDifficultyBadgeClass } from "../lib/utils";
