@@ -1,6 +1,7 @@
 import { Code2Icon, LoaderIcon, PlusIcon, UserCircleIcon, BriefcaseIcon } from "lucide-react";
 import { PROBLEMS } from "../data/problems";
 import { useState, useEffect, useMemo } from "react";
+import axiosInstance from "../lib/axios";
 
 function CreateSessionModal({
   isOpen,
@@ -17,9 +18,7 @@ function CreateSessionModal({
 
     const fetchDynamicProblems = async () => {
       try {
-        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
-        const res = await fetch(`${API_URL}/problems`);
-        const data = await res.json();
+        const { data } = await axiosInstance.get("/problems");
         if (data.success && data.problems) {
           setDynamicProblems(data.problems);
         }
@@ -46,8 +45,8 @@ function CreateSessionModal({
             <button
               onClick={() => setRoomConfig({ ...roomConfig, type: "technical" })}
               className={`flex flex-1 items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold text-sm transition-all duration-200 ${roomConfig.type === "technical"
-                  ? "bg-primary text-primary-content shadow"
-                  : "text-base-content/60 hover:text-base-content"
+                ? "bg-primary text-primary-content shadow"
+                : "text-base-content/60 hover:text-base-content"
                 }`}
             >
               <Code2Icon className="w-4 h-4" />
@@ -56,8 +55,8 @@ function CreateSessionModal({
             <button
               onClick={() => setRoomConfig({ ...roomConfig, type: "managerial" })}
               className={`flex flex-1 items-center justify-center gap-2 py-2.5 px-4 rounded-lg font-semibold text-sm transition-all duration-200 ${roomConfig.type === "managerial"
-                  ? "bg-primary text-primary-content shadow"
-                  : "text-base-content/60 hover:text-base-content"
+                ? "bg-primary text-primary-content shadow"
+                : "text-base-content/60 hover:text-base-content"
                 }`}
             >
               <BriefcaseIcon className="w-4 h-4" />
