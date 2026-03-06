@@ -62,12 +62,13 @@ DO NOT wrap the response in markdown blocks like \`\`\`json. Return ONLY valid, 
 Ensure that:
 1. "id" is uniquely identifiable and kebab-case.
 2. "difficulty" is one of "Easy", "Medium", "Hard".
-3. "examples" has at least 1 example.
+3. "examples" MUST have AT LEAST 3 examples. If the original problem only has 1 or 2, you MUST generate additional examples yourself. Before adding any example (whether from the original or self-generated), MENTALLY EXECUTE the correct algorithm on the given input and confirm the output matches what you will put in the "output" field. Do NOT include an example unless you have verified it is correct.
 4. "starterCode" must be BOILERPLATE SKELETON code only for javascript, python, java, and cpp. DO NOT implement the solution logic. The solution function body must contain ONLY a placeholder comment (e.g. "// Write your solution here") and a dummy return value (return null / return 0 / return {} / pass). Use the correct function signature matching the problem.
 5. Critical for Java and C++: Provide the correct class/function structure with all required imports/includes. Include a main() function that calls the solve function with example inputs and prints the result. The solution function body must be EMPTY (placeholder comment + dummy return only — NO actual algorithm).
 6. Critical for Java: Use a single \`class Main\` with a \`public static void main(String[] args)\` method. Do NOT use \`class Solution\`.
 7. Critical for C++: Always include \`using namespace std;\` after the includes.
-8. "expectedOutput" should contain the correct expected output for the example test cases, one per line.
+8. "expectedOutput" must correspond to the first example's expected output ONLY (since the code runner only checks one test case). Verify this value by mentally executing the correct algorithm.
+9. The self-generated examples must be realistic, non-trivial, and have correct expected outputs that you have verified by mentally running the algorithm.
 
 JSON Structure:
 {
@@ -86,6 +87,16 @@ JSON Structure:
       "input": "...",
       "output": "...",
       "explanation": "..."
+    },
+    {
+      "input": "...",
+      "output": "...",
+      "explanation": "..."
+    },
+    {
+      "input": "...",
+      "output": "...",
+      "explanation": "Self-generated example. Verified by tracing algorithm."
     }
   ],
   "constraints": [
@@ -98,10 +109,10 @@ JSON Structure:
     "cpp": "#include <bits/stdc++.h>\\n\\nusing namespace std;\\n\\nclass Solution {\\npublic:\\n    ReturnType solve(ParamType param) {\\n        // Write your solution here\\n        return {};\\n    }\\n};\\n\\nint main() {\\n    Solution sol;\\n    cout << sol.solve(...) << endl;\\n    return 0;\\n}"
   },
   "expectedOutput": {
-    "javascript": "output for example 1\\noutput for example 2",
-    "python": "output for example 1\\noutput for example 2",
-    "java": "output for example 1\\noutput for example 2",
-    "cpp": "output for example 1\\noutput for example 2"
+    "javascript": "output for example 1",
+    "python": "output for example 1",
+    "java": "output for example 1",
+    "cpp": "output for example 1"
   }
 }
 `;
