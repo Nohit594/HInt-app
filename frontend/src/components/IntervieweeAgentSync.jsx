@@ -92,8 +92,32 @@ function IntervieweeAgentSync({ channel, user }) {
                     const utterance = new SpeechSynthesisUtterance(event.text);
 
                     const voices = synthesisRef.current.getVoices();
-                    const googleVoice = voices.find(v => v.name.includes("Google") && v.lang.includes("en"));
-                    if (googleVoice) utterance.voice = googleVoice;
+
+                    let selectedVoiceObj = null;
+                    const voicePref = event.voice || "female";
+
+                    if (voicePref === "female") {
+                        // Try to find a standard female Google voice
+                        selectedVoiceObj = voices.find(v => v.name.includes("Google") && v.name.includes("Female") && v.lang.includes("en")) ||
+                            voices.find(v => v.name.includes("Google US English")) ||
+                            voices.find(v => v.name.includes("Google UK English Female")) ||
+                            voices.find(v => v.name.includes("Female") && v.lang.includes("en")) ||
+                            voices.find(v => v.name.includes("Zira")); // Windows fallback
+
+                    } else if (voicePref === "male") {
+                        // Try to find a standard male voice
+                        selectedVoiceObj = voices.find(v => v.name.includes("Google") && v.name.includes("Male") && v.lang.includes("en")) ||
+                            voices.find(v => v.name.includes("Google UK English Male")) ||
+                            voices.find(v => v.name.includes("Male") && v.lang.includes("en")) ||
+                            voices.find(v => v.name.includes("David")); // Windows fallback
+                    }
+
+                    // Fallback to any english voice if specific gender not found
+                    if (!selectedVoiceObj) {
+                        selectedVoiceObj = voices.find(v => v.lang.includes("en"));
+                    }
+
+                    if (selectedVoiceObj) utterance.voice = selectedVoiceObj;
 
                     utterance.onend = () => {
                         // Restart recognition after speaking finishes

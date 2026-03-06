@@ -6,6 +6,7 @@ function AiInterviewerPanel({ session, isHost, channel }) {
     const [history, setHistory] = useState([]);
     const [transcript, setTranscript] = useState("");
     const [isSpeaking, setIsSpeaking] = useState(false);
+    const [selectedVoice, setSelectedVoice] = useState("female");
 
     // Host Custom Input State
     const [hostInput, setHostInput] = useState("");
@@ -45,6 +46,7 @@ function AiInterviewerPanel({ session, isHost, channel }) {
             channel.sendEvent({
                 type: "ai_speak",
                 text: text,
+                voice: selectedVoice,
             });
         }
 
@@ -119,7 +121,20 @@ function AiInterviewerPanel({ session, isHost, channel }) {
                     </div>
 
                     <div className="p-4 border-t border-base-300 bg-base-200/30 flex flex-col gap-3">
-                        <div className="text-sm font-bold text-primary px-1">Host Controls: Send Custom Question to Interviewee</div>
+                        <div className="flex justify-between items-center text-sm font-bold text-primary px-1">
+                            <span>Host Controls: Send Custom Question to Interviewee</span>
+                            <div className="flex items-center gap-2 bg-base-100 p-1 px-2 rounded-full border border-base-300">
+                                <span className="text-xs text-base-content/70 font-normal">Voice:</span>
+                                <select
+                                    className="select select-ghost select-xs text-xs font-semibold focus:outline-none"
+                                    value={selectedVoice}
+                                    onChange={(e) => setSelectedVoice(e.target.value)}
+                                >
+                                    <option value="female">Female</option>
+                                    <option value="male">Male</option>
+                                </select>
+                            </div>
+                        </div>
                         <div className="flex items-end gap-3">
                             <textarea
                                 className="textarea textarea-bordered flex-1 resize-y min-h-[60px] max-h-[200px] p-3 text-[14px] shadow-inner focus:border-secondary focus:ring-1 focus:ring-secondary"
