@@ -77,8 +77,24 @@ function SessionPage() {
       ? Object.values(PROBLEMS).find((p) => p.title === session.problem || p.id === session.problem)
       : null);
 
-  const [selectedLanguage, setSelectedLanguage] = useState("java");
-  const [code, setCode] = useState(problemData?.starterCode?.[selectedLanguage] || "");
+  // localStorage key for this session
+  const storageKey = `hint_session_${id}`;
+
+  const [selectedLanguage, setSelectedLanguage] = useState(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) return JSON.parse(saved).language || "java";
+    } catch (_) { }
+    return "java";
+  });
+
+  const [code, setCode] = useState(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) return JSON.parse(saved).code || "";
+    } catch (_) { }
+    return "";
+  });
 
   // Real-time tracking to prevent infinite loops when receiving events
   const isRemoteUpdate = useRef(false);
@@ -117,6 +133,14 @@ function SessionPage() {
       channel.off("confetti", handleConfetti);
     };
   }, [channel, user?.id]);
+
+  // Persist code + language to localStorage on every change
+  useEffect(() => {
+    if (!id) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ code, language: selectedLanguage }));
+    } catch (_) { }
+  }, [code, selectedLanguage, id, storageKey]);
 
   // Broadcast local changes
   useEffect(() => {
@@ -163,16 +187,17 @@ function SessionPage() {
     if (!session || loadingSession) return;
 
     if (session.status === "completed") {
-      // interviewees go to their own dashboard
+      // Clear persisted code when session ends
+      try { localStorage.removeItem(storageKey); } catch (_) { }
       if (isParticipant) navigate("/interviewee-dashboard");
       else navigate("/dashboard");
     }
   }, [session, loadingSession, navigate, isParticipant]);
 
-  // update code when problem loads (but not on language change, which is handled manually/remotely)
+  // update code when problem loads — only if nothing was saved in localStorage
   useEffect(() => {
     if (problemData && !code) {
-      setCode(problemData.starterCode[selectedLanguage]);
+      setCode(problemData.starterCode?.[selectedLanguage] || "");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [problemData]);
