@@ -188,9 +188,16 @@ function SessionPage() {
     setHasAttemptedJoin(true);
     joinSessionMutation.mutate(id, {
       onSuccess: refetch,
-      onError: () => {
-        toast.error("Could not join session.");
-        navigate("/dashboard");
+      onError: (err) => {
+        const status = err?.response?.status;
+        if (status === 403) {
+          // Backend rejected: interviewer role — show the switch modal
+          setHasAttemptedJoin(false);
+          setShowRoleBlockModal(true);
+        } else {
+          toast.error("Could not join session.");
+          navigate("/dashboard");
+        }
       }
     });
   }, [session, user, loadingSession, isHost, isParticipant, id, joinSessionMutation, refetch, hasAttemptedJoin, navigate, myRole]);

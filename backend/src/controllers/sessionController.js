@@ -169,6 +169,11 @@ export async function joinSession(req, res) {
       return res.status(400).json({ message: "Host cannot join their own session as participant" });
     }
 
+    // Only interviewees can join as participants — interviewers cannot
+    if (req.user.role === "interviewer") {
+      return res.status(403).json({ message: "Interviewers cannot join a session as participant. Switch your role to Interviewee first." });
+    }
+
     // check if session is already full - has a participant
     if (session.participant) return res.status(409).json({ message: "Session is full" });
 
