@@ -175,15 +175,19 @@ function SessionPage() {
   // auto-join session if user is not already a participant and not the host
   useEffect(() => {
     if (!session || !user || loadingSession || hasAttemptedJoin) return;
-    if (isHost || isParticipant) return;
+    if (isHost) return;
     // Wait until the user's role has loaded before deciding
     if (myRole === undefined) return;
 
-    // Block if user has interviewer role — they can't join as participant
-    if (myRole === "interviewer") {
+    // Block if user has interviewer role — they can't be in a session as participant
+    // This runs BEFORE the isParticipant check to catch role switches after joining
+    if (myRole === "interviewer" && !isHost) {
       setShowRoleBlockModal(true);
       return;
     }
+
+    // Already a participant — nothing more to do
+    if (isParticipant) return;
 
     setHasAttemptedJoin(true);
     joinSessionMutation.mutate(id, {
