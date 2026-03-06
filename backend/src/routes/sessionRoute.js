@@ -7,6 +7,7 @@ import {
   getMyRecentSessions,
   getMyInterviewSessions,
   getSessionById,
+  getSessionProblem,
   joinSession,
   deleteSession,
   rateSession,
@@ -21,6 +22,7 @@ router.get("/my-recent", protectRoute, getMyRecentSessions);
 router.get("/my-interviews", protectRoute, getMyInterviewSessions);
 
 router.get("/:id", protectRoute, getSessionById);
+router.get("/:id/problem", protectRoute, getSessionProblem);
 router.post("/:id/join", protectRoute, joinSession);
 router.post("/:id/end", protectRoute, endSession);
 router.post("/:id/rate", protectRoute, rateSession);

@@ -1,5 +1,5 @@
 import { useUser } from "@clerk/clerk-react";
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useEndSession, useJoinSession, useSessionById, useDeleteSession } from "../hooks/useSessions";
 import RatingModal from "../components/RatingModal";
@@ -53,28 +53,29 @@ function SessionPage() {
     isParticipant
   );
 
-  const [dynamicProblems, setDynamicProblems] = useState({});
+  const [dynamicProblemData, setDynamicProblemData] = useState(null);
 
+  // Fetch the problem from the session endpoint — works for both host and interviewee
   useEffect(() => {
-    const fetchDynamicProblems = async () => {
+    if (!session?.problem || !id) return;
+    const fetchSessionProblem = async () => {
       try {
-        const res = await axiosInstance.get("/problems");
-        if (res.data.success && res.data.problems) {
-          setDynamicProblems(res.data.problems);
+        const res = await axiosInstance.get(`/sessions/${id}/problem`);
+        if (res.data.success && res.data.problem) {
+          setDynamicProblemData(res.data.problem);
         }
       } catch (err) {
-        console.error("Error fetching dynamic problems:", err);
+        console.error("Error fetching session problem:", err);
       }
     };
-    fetchDynamicProblems();
-  }, []);
+    fetchSessionProblem();
+  }, [session?.problem, id]);
 
-  const combinedProblems = useMemo(() => ({ ...PROBLEMS, ...dynamicProblems }), [dynamicProblems]);
-
-  // find the problem data based on session problem title or id
-  const problemData = session?.problem
-    ? Object.values(combinedProblems).find((p) => p.title === session.problem || p.id === session.problem)
-    : null;
+  // find the problem data based on session problem title or id (static problems as fallback)
+  const problemData = dynamicProblemData ||
+    (session?.problem
+      ? Object.values(PROBLEMS).find((p) => p.title === session.problem || p.id === session.problem)
+      : null);
 
   const [selectedLanguage, setSelectedLanguage] = useState("java");
   const [code, setCode] = useState(problemData?.starterCode?.[selectedLanguage] || "");

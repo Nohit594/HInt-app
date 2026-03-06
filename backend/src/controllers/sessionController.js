@@ -1,5 +1,6 @@
 import { chatClient, streamClient } from "../lib/stream.js";
 import Session from "../models/Session.js";
+import Problem from "../models/Problem.js";
 
 export async function createSession(req, res) {
   try {
@@ -286,6 +287,42 @@ export async function deleteSession(req, res) {
     res.status(200).json({ message: "Session deleted successfully" });
   } catch (error) {
     console.log("Error in deleteSession controller:", error.message);
+    res.status(500).json({ message: "Internal Server Error" });
+  }
+}
+
+
+export async function getSessionProblem(req, res) {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id;
+
+    const session = await Session.findById(id);
+    if (!session) return res.status(404).json({ message: "Session not found" });
+
+    // Only host or participant can access problem data
+    const isHost = session.host.toString() === userId.toString();
+    const isParticipant = session.participant?.toString() === userId.toString();
+    if (!isHost && !isParticipant) {
+      return res.status(403).json({ message: "Not authorized to view this session's problem" });
+    }
+
+    if (!session.problem) {
+      return res.status(404).json({ message: "No problem associated with this session" });
+    }
+
+    // Find by title or id — no ownership restriction
+    const problem = await Problem.findOne({
+      $or: [{ title: session.problem }, { id: session.problem }],
+    });
+
+    if (!problem) {
+      return res.status(404).json({ message: "Problem data not found" });
+    }
+
+    res.status(200).json({ success: true, problem });
+  } catch (error) {
+    console.log("Error in getSessionProblem controller:", error.message);
     res.status(500).json({ message: "Internal Server Error" });
   }
 }
