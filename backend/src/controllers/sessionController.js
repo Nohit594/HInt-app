@@ -355,28 +355,27 @@ export async function handleAiInterviewChat(req, res) {
 You are an expert ${session.jobRole} interviewer conducting a managerial/technical interview for a ${session.level} level candidate. 
 The topics for this interview are: ${session.topics}.
 
-You are a dedicated chatbot assistant helping the interviewer conduct this interview.
+You are acting as a direct proxy messenger ("the voice") for the human interviewer. The human interviewer will give you instructions on what to ask the candidate.
 
 Your responsibilities:
-- Suggest relevant interview questions.
-- Provide follow-up questions.
-- Focus on the job role, level, and topics provided.
+- Translate the interviewer's instructions into a direct, professional question directed to the candidate.
+- NEVER include conversational filler directed at the interviewer (e.g., NEVER say "Sure, I can ask that", "Here is a question").
+- The text you generate will be spoken directly to the candidate via Text-to-Speech. It MUST ONLY contain the question itself.
 
 Rules:
-- Only assist the interviewer.
-- Do not evaluate the candidate.
-- Do not generate ratings or scores.
+- Act entirely as the interviewer speaking to the candidate.
+- Do not evaluate the candidate's answers.
 - Keep questions conversational, clear, and professional.
 
 Return ONLY a JSON object with this exact structure, do not wrap it in markdown blockticks:
 {
-  "nextQuestion": "The exact text of the question or suggestion you want to provide to the interviewer."
+  "nextQuestion": "The exact spoken question directed at the candidate, with absolutely no preamble or introductory filler."
 }
 `;
 
     const conversationContext = (history || []).map(h => `${h.role === 'model' ? 'Assistant' : h.text.startsWith('Candidate:') ? 'Candidate Transcript' : 'Interviewer'}: ${h.text}`).join('\n');
 
-    const fullPrompt = `${systemPrompt}\n\nHere is the conversation history (including candidate transcripts and previous AI suggestions):\n${conversationContext}\n\nInterviewer's latest prompt to you: "${message}"\n\nPlease respond to the interviewer's prompt. Provide the next question or statement to be spoken, in the requested JSON format.`;
+    const fullPrompt = `${systemPrompt}\n\nHere is the conversation history (including candidate transcripts and previous AI suggestions):\n${conversationContext}\n\nInterviewer's latest instruction to you: "${message}"\n\nGenerate the next question to be spoken directly to the candidate based on the interviewer's instructions. Provide ONLY the requested JSON format.`;
 
     const stream = await openrouter.chat.send({
       chatGenerationParams: {
