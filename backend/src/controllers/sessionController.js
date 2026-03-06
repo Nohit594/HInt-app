@@ -374,9 +374,9 @@ Return ONLY a JSON object with this exact structure, do not wrap it in markdown 
 }
 `;
 
-    const conversationContext = (history || []).map(h => `${h.role === 'model' ? 'Assistant' : 'Interviewer'}: ${h.text}`).join('\n');
+    const conversationContext = (history || []).map(h => `${h.role === 'model' ? 'Assistant' : h.text.startsWith('Candidate:') ? 'Candidate Transcript' : 'Interviewer'}: ${h.text}`).join('\n');
 
-    const fullPrompt = `${systemPrompt}\n\nHere is the conversation so far:\n${conversationContext}\n\nCandidate's latest answer: ${message || "Hello, I am ready to start."}\n\nGenerate the JSON feedback and next question now. Return only JSON.`;
+    const fullPrompt = `${systemPrompt}\n\nHere is the conversation history (including candidate transcripts and previous AI suggestions):\n${conversationContext}\n\nInterviewer's latest prompt to you: "${message}"\n\nPlease respond to the interviewer's prompt. Provide the next question or statement to be spoken, in the requested JSON format.`;
 
     const stream = await openrouter.chat.send({
       chatGenerationParams: {
