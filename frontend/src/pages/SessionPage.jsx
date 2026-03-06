@@ -175,6 +175,8 @@ function SessionPage() {
   useEffect(() => {
     if (!session || !user || loadingSession || hasAttemptedJoin) return;
     if (isHost || isParticipant) return;
+    // Wait until the user's role has loaded before deciding
+    if (myRole === undefined) return;
 
     // Block if user has interviewer role — they can't join as participant
     if (myRole === "interviewer") {
