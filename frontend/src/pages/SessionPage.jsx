@@ -198,6 +198,10 @@ function SessionPage() {
           // Backend rejected: interviewer role — show the switch modal
           setHasAttemptedJoin(false);
           setShowRoleBlockModal(true);
+        } else if (status === 409) {
+          // Session already full — refetch to check if we're already the participant
+          // (happens when session data is stale on the frontend)
+          refetch();
         } else {
           toast.error("Could not join session.");
           navigate("/dashboard");
