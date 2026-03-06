@@ -10,7 +10,7 @@ import {
     BriefcaseIcon,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 
 const ratingColor = (r) => {
     if (!r) return "badge-ghost";
@@ -147,8 +147,8 @@ function IntervieweeDashboardPage() {
                                     <div
                                         key={session._id}
                                         className={`card bg-base-200 border transition-all duration-200 hover:shadow-lg relative overflow-hidden ${session.status === "active"
-                                                ? "border-success hover:border-success/60 shadow-success/10"
-                                                : "border-base-300 hover:border-primary/30"
+                                            ? "border-success hover:border-success/60 shadow-success/10"
+                                            : "border-base-300 hover:border-primary/30"
                                             }`}
                                     >
                                         {/* Active Session Indicator Ribbon */}
