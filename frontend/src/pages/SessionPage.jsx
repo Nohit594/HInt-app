@@ -2,7 +2,7 @@ import { useUser } from "@clerk/clerk-react";
 import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useEndSession, useJoinSession, useSessionById, useDeleteSession } from "../hooks/useSessions";
-import { useCurrentUser } from "../hooks/useUser";
+import { useCurrentUser, useUpdateUserRole } from "../hooks/useUser";
 import RatingModal from "../components/RatingModal";
 import { PROBLEMS } from "../data/problems";
 import { executeCode } from "../lib/piston";
@@ -45,6 +45,7 @@ function SessionPage() {
   const [showRoleBlockModal, setShowRoleBlockModal] = useState(false);
 
   const { data: currentUserData } = useCurrentUser();
+  const updateRoleMutation = useUpdateUserRole();
   const myRole = currentUserData?.user?.role;
 
   const session = sessionData?.session;
@@ -405,14 +406,32 @@ function SessionPage() {
             <h2 className="text-xl font-bold text-base-content mb-2">Interviewer Role Detected</h2>
             <p className="text-base-content/70 text-sm mb-6">
               Two interviewers are not allowed in one session.<br />
-              Switch your role to <span className="font-semibold text-secondary">Interviewee</span> to join this session.
+              Switch to <span className="font-semibold text-secondary">Interviewee</span> to join this session.
             </p>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-3">
               <button
                 className="btn btn-secondary w-full"
+                disabled={updateRoleMutation.isPending}
+                onClick={() => {
+                  updateRoleMutation.mutate("interviewee", {
+                    onSuccess: () => {
+                      // Reset join flag so the effect re-runs and joins as participant
+                      setHasAttemptedJoin(false);
+                      setShowRoleBlockModal(false);
+                    },
+                  });
+                }}
+              >
+                {updateRoleMutation.isPending ? (
+                  <Loader2Icon className="size-4 animate-spin" />
+                ) : null}
+                Switch to Interviewee &amp; Join
+              </button>
+              <button
+                className="btn btn-ghost btn-sm text-base-content/50"
                 onClick={() => { setShowRoleBlockModal(false); navigate("/dashboard"); }}
               >
-                Go to Dashboard
+                Cancel — Go to Dashboard
               </button>
             </div>
           </div>
