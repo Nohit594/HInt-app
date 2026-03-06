@@ -10,6 +10,7 @@ import {
     BriefcaseIcon,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { useNavigate } from "react-router-dom";
 
 const ratingColor = (r) => {
     if (!r) return "badge-ghost";
@@ -19,8 +20,15 @@ const ratingColor = (r) => {
 };
 
 function IntervieweeDashboardPage() {
+    const navigate = useNavigate();
     const { data, isLoading } = useMyInterviewSessions();
-    const sessions = data?.sessions || [];
+
+    // Sort so active sessions are always at the top
+    const sessions = (data?.sessions || []).sort((a, b) => {
+        if (a.status === "active" && b.status !== "active") return -1;
+        if (b.status === "active" && a.status !== "active") return 1;
+        return new Date(b.createdAt) - new Date(a.createdAt);
+    });
 
     return (
         <div className="min-h-screen bg-base-300">
@@ -138,8 +146,18 @@ function IntervieweeDashboardPage() {
                                 {sessions.map((session) => (
                                     <div
                                         key={session._id}
-                                        className="card bg-base-200 border border-base-300 hover:border-primary/30 transition-all duration-200 hover:shadow-lg"
+                                        className={`card bg-base-200 border transition-all duration-200 hover:shadow-lg relative overflow-hidden ${session.status === "active"
+                                                ? "border-success hover:border-success/60 shadow-success/10"
+                                                : "border-base-300 hover:border-primary/30"
+                                            }`}
                                     >
+                                        {/* Active Session Indicator Ribbon */}
+                                        {session.status === "active" && (
+                                            <div className="absolute top-0 right-0 bg-success text-success-content text-[10px] font-bold px-3 py-1 rounded-bl-lg tracking-wider uppercase shadow-sm">
+                                                Active Now
+                                            </div>
+                                        )}
+
                                         <div className="card-body p-5">
                                             {/* Top: icon + problem/type */}
                                             <div className="flex items-start gap-3 mb-4">
@@ -159,10 +177,10 @@ function IntervieweeDashboardPage() {
                                                     {session.type === "technical" ? (
                                                         <span
                                                             className={`badge badge-sm ${session.difficulty === "easy"
-                                                                    ? "badge-success"
-                                                                    : session.difficulty === "medium"
-                                                                        ? "badge-warning"
-                                                                        : "badge-error"
+                                                                ? "badge-success"
+                                                                : session.difficulty === "medium"
+                                                                    ? "badge-warning"
+                                                                    : "badge-error"
                                                                 }`}
                                                         >
                                                             {session.difficulty}
@@ -198,27 +216,39 @@ function IntervieweeDashboardPage() {
                                                 )}
                                             </div>
 
-                                            {/* Rating */}
-                                            <div className="flex items-center justify-between pt-3 border-t border-base-300">
-                                                <span className="text-xs font-semibold opacity-60 uppercase">
-                                                    Score
-                                                </span>
-                                                {session.intervieweeRating ? (
-                                                    <div className="flex items-center gap-2">
-                                                        <span
-                                                            className={`badge badge-lg font-black ${ratingColor(
-                                                                session.intervieweeRating
-                                                            )}`}
-                                                        >
-                                                            {session.intervieweeRating}/10
-                                                        </span>
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-xs text-base-content/40 italic">
-                                                        Not rated yet
+                                            {/* Footer Area: Rating or Action */}
+                                            {session.status === "active" ? (
+                                                <div className="pt-4 border-t border-base-300 mt-2">
+                                                    <button
+                                                        onClick={() => navigate(`/session/${session._id}`)}
+                                                        className="btn btn-success btn-sm w-full gap-2 shadow-sm animate-pulse-slow"
+                                                    >
+                                                        <LinkIcon className="w-4 h-4" />
+                                                        Rejoin Interview
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center justify-between pt-3 border-t border-base-300">
+                                                    <span className="text-xs font-semibold opacity-60 uppercase">
+                                                        Score
                                                     </span>
-                                                )}
-                                            </div>
+                                                    {session.intervieweeRating ? (
+                                                        <div className="flex items-center gap-2">
+                                                            <span
+                                                                className={`badge badge-lg font-black ${ratingColor(
+                                                                    session.intervieweeRating
+                                                                )}`}
+                                                            >
+                                                                {session.intervieweeRating}/10
+                                                            </span>
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-xs text-base-content/40 italic">
+                                                            Not rated yet
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 ))}

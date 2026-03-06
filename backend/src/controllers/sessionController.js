@@ -119,7 +119,7 @@ export async function getMyInterviewSessions(req, res) {
     const userId = req.user._id;
 
     const sessions = await Session.find({
-      status: "completed",
+      status: { $in: ["completed", "active"] },
       participant: userId,
     })
       .populate("host", "name profileImage email clerkId")
