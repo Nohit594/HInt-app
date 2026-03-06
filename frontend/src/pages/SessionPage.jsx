@@ -34,6 +34,7 @@ function SessionPage() {
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showCopyWarning, setShowCopyWarning] = useState(false);
+  const [currentAiQuestion, setCurrentAiQuestion] = useState("");
 
   const { data: sessionData, isLoading: loadingSession, refetch } = useSessionById(id);
 
@@ -147,11 +148,24 @@ function SessionPage() {
       }
     };
 
+    const handleAntiCheat = (event) => {
+      if (sessionData?.host?.clerkId === user?.id && event.user?.id !== user?.id) {
+        if (event.violation === "fullscreen_exit") {
+          toast.error(`⚠️ Anti-Cheat Alert: Candidate exited fullscreen mode!`, { duration: 5000 });
+        } else if (event.violation === "tab_switch") {
+          toast.error(`⚠️ Anti-Cheat Alert: Candidate switched tabs!`, { duration: 5000 });
+        }
+      }
+    };
+
     channel.on("confetti", handleConfetti);
+    channel.on("anticheat_violation", handleAntiCheat);
+
     return () => {
       channel.off("confetti", handleConfetti);
+      channel.off("anticheat_violation", handleAntiCheat);
     };
-  }, [channel, user?.id]);
+  }, [channel, user?.id, sessionData]);
 
   // Persist code + language to localStorage on every change
   useEffect(() => {
@@ -251,6 +265,15 @@ function SessionPage() {
           icon: "🛡️",
           duration: 5000,
         });
+
+        // Broadcast to host
+        if (channel) {
+          channel.sendEvent({
+            type: "anticheat_violation",
+            violation: "fullscreen_exit",
+            userId: user?.id,
+          });
+        }
       }
     };
 
@@ -270,6 +293,16 @@ function SessionPage() {
           toast.error(`⚠️ Tab switch detected! (${next} violation${next > 1 ? "s" : ""})`, {
             duration: 5000,
           });
+
+          // Broadcast to host
+          if (channel) {
+            channel.sendEvent({
+              type: "anticheat_violation",
+              violation: "tab_switch",
+              userId: user?.id,
+            });
+          }
+
           return next;
         });
       }
@@ -285,17 +318,19 @@ function SessionPage() {
 
     const handleCopyPaste = (e) => {
       e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
       setShowCopyWarning(true);
       setTimeout(() => setShowCopyWarning(false), 3000);
     };
 
-    document.addEventListener("copy", handleCopyPaste);
-    document.addEventListener("paste", handleCopyPaste);
-    document.addEventListener("cut", handleCopyPaste);
+    document.addEventListener("copy", handleCopyPaste, true);
+    document.addEventListener("paste", handleCopyPaste, true);
+    document.addEventListener("cut", handleCopyPaste, true);
     return () => {
-      document.removeEventListener("copy", handleCopyPaste);
-      document.removeEventListener("paste", handleCopyPaste);
-      document.removeEventListener("cut", handleCopyPaste);
+      document.removeEventListener("copy", handleCopyPaste, true);
+      document.removeEventListener("paste", handleCopyPaste, true);
+      document.removeEventListener("cut", handleCopyPaste, true);
     };
   }, [isParticipant]);
 
@@ -542,7 +577,29 @@ function SessionPage() {
                     <p className="text-base-content/80 text-base leading-relaxed">
                       Please look at the camera and speak clearly when answering the interviewer's questions.
                     </p>
-                    <IntervieweeAgentSync channel={channel} user={user} />
+                    <IntervieweeAgentSync
+                      channel={channel}
+                      user={user}
+                      onAiSpeak={(text) => {
+                        setCurrentAiQuestion(text);
+                        // Hide subtitle after 15 seconds or when a new one arrives
+                        setTimeout(() => setCurrentAiQuestion(""), 15000);
+                      }}
+                    />
+
+                    {/* AI Subtitle UI for Candidate inline in the panel */}
+                    {currentAiQuestion && (
+                      <div className="mt-8 bg-base-300/80 backdrop-blur-md rounded-xl p-4 shadow-lg border border-primary/20 animate-fade-in-up text-left">
+                        <h4 className="text-primary font-bold text-xs tracking-wider uppercase mb-1 flex items-center gap-2">
+                          <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                          </span>
+                          AI Asked:
+                        </h4>
+                        <p className="text-sm leading-relaxed text-base-content font-medium italic">"{currentAiQuestion}"</p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

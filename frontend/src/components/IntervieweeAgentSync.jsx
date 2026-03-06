@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
-function IntervieweeAgentSync({ channel, user }) {
+function IntervieweeAgentSync({ channel, user, onAiSpeak }) {
     const recognitionRef = useRef(null);
     const synthesisRef = useRef(window.speechSynthesis);
     const [isTranscribing, setIsTranscribing] = useState(false);
@@ -81,6 +81,10 @@ function IntervieweeAgentSync({ channel, user }) {
 
         const handleAiSpeak = (event) => {
             if (event.user?.id !== user?.id && event.text) {
+                // Pass text up to SessionPage for subtitles
+                if (onAiSpeak) {
+                    onAiSpeak(event.text);
+                }
                 // Pause recognition while AI speaks to avoid feedback loop transcribing AI voice
                 if (recognitionRef.current && isTranscribing) {
                     recognitionRef.current.abort();
