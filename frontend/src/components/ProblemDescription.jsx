@@ -11,9 +11,10 @@ function ProblemDescription({ problem, currentProblemId, onProblemChange, allPro
   return (
     <div className="h-full flex flex-col bg-base-100 overflow-hidden">
       {/* Problem Selector Bar */}
-      <div className="shrink-0 px-4 pt-3 pb-2 border-b border-base-300 bg-base-200">
+      <div className="shrink-0 px-4 pt-3 pb-2 border-b border-base-300 bg-base-200 flex items-center justify-between gap-3">
+        <span className="text-sm font-semibold text-base-content whitespace-nowrap">Problems</span>
         <select
-          className="select select-sm w-full max-w-xs text-xs"
+          className="select select-sm flex-1 max-w-xs text-xs"
           value={currentProblemId}
           onChange={(e) => onProblemChange(e.target.value)}
         >
