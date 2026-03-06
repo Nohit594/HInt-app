@@ -18,9 +18,18 @@ function Navbar() {
 
   const handleRoleSwitch = (newRole) => {
     setShowRoleMenu(false);
+
+    // If on a session page, don't navigate — stay so the auto-join can trigger
+    const onSessionPage = location.pathname.startsWith("/session/");
+
     updateRoleMutation.mutate(newRole, {
       onSuccess: () => {
-        navigate(newRole === "interviewee" ? "/interviewee-dashboard" : "/dashboard");
+        if (onSessionPage && newRole === "interviewee") {
+          // Stay on the session page — the auto-join effect will pick this up
+          window.location.reload();
+        } else {
+          navigate(newRole === "interviewee" ? "/interviewee-dashboard" : "/dashboard");
+        }
       },
     });
   };

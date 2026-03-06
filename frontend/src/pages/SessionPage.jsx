@@ -2,6 +2,7 @@ import { useUser } from "@clerk/clerk-react";
 import { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useEndSession, useJoinSession, useSessionById, useDeleteSession } from "../hooks/useSessions";
+import { useCurrentUser } from "../hooks/useUser";
 import RatingModal from "../components/RatingModal";
 import { PROBLEMS } from "../data/problems";
 import { executeCode } from "../lib/piston";
@@ -41,6 +42,10 @@ function SessionPage() {
   const deleteSessionMutation = useDeleteSession();
   const [showRatingModal, setShowRatingModal] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [showRoleBlockModal, setShowRoleBlockModal] = useState(false);
+
+  const { data: currentUserData } = useCurrentUser();
+  const myRole = currentUserData?.user?.role;
 
   const session = sessionData?.session;
   const isHost = session?.host?.clerkId === user?.id;
@@ -171,16 +176,21 @@ function SessionPage() {
     if (!session || !user || loadingSession || hasAttemptedJoin) return;
     if (isHost || isParticipant) return;
 
+    // Block if user has interviewer role — they can't join as participant
+    if (myRole === "interviewer") {
+      setShowRoleBlockModal(true);
+      return;
+    }
+
     setHasAttemptedJoin(true);
     joinSessionMutation.mutate(id, {
       onSuccess: refetch,
       onError: () => {
-        // If it fails (e.g., session is full), redirect back to dashboard so they don't stay in a broken state
         toast.error("Could not join session.");
         navigate("/dashboard");
       }
     });
-  }, [session, user, loadingSession, isHost, isParticipant, id, joinSessionMutation, refetch, hasAttemptedJoin, navigate]);
+  }, [session, user, loadingSession, isHost, isParticipant, id, joinSessionMutation, refetch, hasAttemptedJoin, navigate, myRole]);
 
   // redirect the "participant" when session ends
   useEffect(() => {
@@ -382,6 +392,30 @@ function SessionPage() {
   return (
     <div className="h-screen bg-base-100 flex flex-col overflow-hidden">
       <Navbar />
+
+      {/* ─── ROLE BLOCK MODAL: shown when an interviewer tries to join as participant ── */}
+      {showRoleBlockModal && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="bg-base-100 border border-base-300 rounded-2xl shadow-2xl p-8 max-w-sm w-full mx-4 text-center">
+            <div className="w-14 h-14 rounded-full bg-warning/20 flex items-center justify-center mx-auto mb-4">
+              <ShieldAlertIcon className="size-7 text-warning" />
+            </div>
+            <h2 className="text-xl font-bold text-base-content mb-2">Interviewer Role Detected</h2>
+            <p className="text-base-content/70 text-sm mb-6">
+              Two interviewers are not allowed in one session.<br />
+              Switch your role to <span className="font-semibold text-secondary">Interviewee</span> to join this session.
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                className="btn btn-secondary w-full"
+                onClick={() => { setShowRoleBlockModal(false); navigate("/dashboard"); }}
+              >
+                Go to Dashboard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ─── ANTI-CHEAT WARNING BANNERS ───────────────────────────────────── */}
       {isParticipant && (
