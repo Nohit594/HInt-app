@@ -428,12 +428,9 @@ function SessionPage() {
                       <div className="flex items-start justify-between mb-3">
                         <div>
                           <h1 className="text-3xl font-bold text-base-content">
-                            {/* Interviewees only see the session type, not the problem name */}
-                            {isHost
-                              ? session?.problem || "Loading..."
-                              : "Technical Interview"}
+                            {session?.problem || "Loading..."}
                           </h1>
-                          {isHost && problemData?.category && (
+                          {problemData?.category && (
                             <p className="text-base-content/60 mt-1">{problemData.category}</p>
                           )}
                           <p className="text-base-content/60 mt-2">
@@ -497,8 +494,8 @@ function SessionPage() {
                     </div>
 
                     <div className="p-6 space-y-6">
-                      {/* problem desc — hidden from interviewees */}
-                      {problemData?.description && isHost && (
+                      {/* problem desc */}
+                      {problemData?.description && (
                         <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
                           <h2 className="text-xl font-bold mb-4 text-base-content">Description</h2>
                           <div className="space-y-3 text-base leading-relaxed">
@@ -512,26 +509,10 @@ function SessionPage() {
                         </div>
                       )}
 
-                      {/* Interviewee sees a clean card instead of problem details */}
-                      {!isHost && (
-                        <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-primary/20">
-                          <div className="flex items-center gap-3 mb-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-                              <span className="text-white text-lg">💻</span>
-                            </div>
-                            <div>
-                              <h2 className="text-xl font-bold text-base-content">Technical Interview</h2>
-                              <p className="text-sm text-base-content/50">Solve the problem in the editor</p>
-                            </div>
-                          </div>
-                          <p className="text-base-content/70 text-sm leading-relaxed">
-                            Your interviewer has selected a coding problem for you. Use the editor below to write and run your solution. The interviewer can see your code in real-time.
-                          </p>
-                        </div>
-                      )}
 
-                      {/* examples section — hidden from interviewees */}
-                      {isHost && problemData?.examples && problemData.examples.length > 0 && (
+
+                      {/* examples section */}
+                      {problemData?.examples && problemData.examples.length > 0 && (
                         <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
                           <h2 className="text-xl font-bold mb-4 text-base-content">Examples</h2>
 
@@ -570,8 +551,8 @@ function SessionPage() {
                         </div>
                       )}
 
-                      {/* Constraints — hidden from interviewees */}
-                      {isHost && problemData?.constraints && problemData.constraints.length > 0 && (
+                      {/* Constraints */}
+                      {problemData?.constraints && problemData.constraints.length > 0 && (
                         <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
                           <h2 className="text-xl font-bold mb-4 text-base-content">Constraints</h2>
                           <ul className="space-y-2 text-base-content/90">
