@@ -116,9 +116,23 @@ function SessionPage() {
       }
     };
 
+    const handleExecutionSync = (event) => {
+      if (event.user?.id !== user?.id) {
+        setOutput(event.result);
+        if (event.passed) {
+          triggerConfetti();
+          toast.success("The other participant passed the tests!");
+        } else {
+          toast("Participant ran the code.", { icon: "👀" });
+        }
+      }
+    };
+
     channel.on("code_sync", handleCodeSync);
+    channel.on("test_execution_sync", handleExecutionSync);
     return () => {
       channel.off("code_sync", handleCodeSync);
+      channel.off("test_execution_sync", handleExecutionSync);
     };
   }, [channel, user?.id]);
 
@@ -348,14 +362,34 @@ function SessionPage() {
         // Broadcast success to the other participant
         if (channel) {
           channel.sendEvent({
-            type: "confetti"
+            type: "test_execution_sync",
+            result: result,
+            passed: true
           });
         }
       } else {
         toast.error("Tests failed. Check your output!");
+
+        // Broadcast test failure to the other participant
+        if (channel) {
+          channel.sendEvent({
+            type: "test_execution_sync",
+            result: result,
+            passed: false
+          });
+        }
       }
     } else if (!result.success) {
       toast.error("Code execution failed!");
+
+      // Broadcast execution error
+      if (channel) {
+        channel.sendEvent({
+          type: "test_execution_sync",
+          result: result,
+          passed: false
+        });
+      }
     }
   };
 
