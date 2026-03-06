@@ -42,7 +42,6 @@ function SessionPage() {
   const deleteSessionMutation = useDeleteSession();
   const [showRatingModal, setShowRatingModal] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const [showRoleBlockModal, setShowRoleBlockModal] = useState(false);
 
   const { data: currentUserData } = useCurrentUser();
   const updateRoleMutation = useUpdateUserRole();
@@ -176,33 +175,24 @@ function SessionPage() {
   useEffect(() => {
     if (!session || !user || loadingSession || hasAttemptedJoin) return;
     if (isHost) return;
-    // Wait until the user's role has loaded before deciding
     if (myRole === undefined) return;
-
-    // Block if user has interviewer role — they can't be in a session as participant
-    // This runs BEFORE the isParticipant check to catch role switches after joining
-    if (myRole === "interviewer" && !isHost) {
-      setShowRoleBlockModal(true);
-      return;
-    }
 
     // Already a participant — nothing more to do
     if (isParticipant) return;
+
+    // Don't auto-join if they are an interviewer (the UI block below will handle them)
+    if (myRole === "interviewer") return;
 
     setHasAttemptedJoin(true);
     joinSessionMutation.mutate(id, {
       onSuccess: refetch,
       onError: (err) => {
         const status = err?.response?.status;
-        if (status === 403) {
-          // Backend rejected: interviewer role — show the switch modal
-          setHasAttemptedJoin(false);
-          setShowRoleBlockModal(true);
-        } else if (status === 409) {
+        if (status === 409) {
           // Session already full — refetch to check if we're already the participant
-          // (happens when session data is stale on the frontend)
           refetch();
-        } else {
+        } else if (status !== 403) {
+          // 403 is handled by the UI block below
           toast.error("Could not join session.");
           navigate("/dashboard");
         }
@@ -407,14 +397,14 @@ function SessionPage() {
     }
   };
 
-  return (
-    <div className="h-screen bg-base-100 flex flex-col overflow-hidden">
-      <Navbar />
-
-      {/* ─── ROLE BLOCK MODAL: shown when an interviewer tries to join as participant ── */}
-      {showRoleBlockModal && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-base-100 border border-base-300 rounded-2xl shadow-2xl p-8 max-w-sm w-full mx-4 text-center">
+  // ─── SYNCHRONOUS ROLE BLOCK ──────────────────────────────────────────
+  // If the user is an interviewer but NOT the host, completely block rendering the session
+  if (myRole === "interviewer" && !isHost) {
+    return (
+      <div className="h-screen bg-base-100 flex flex-col overflow-hidden">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center bg-base-200/50 p-4">
+          <div className="bg-base-100 border border-base-300 rounded-2xl shadow-2xl p-8 max-w-sm w-full text-center animate-in fade-in zoom-in duration-300">
             <div className="w-14 h-14 rounded-full bg-warning/20 flex items-center justify-center mx-auto mb-4">
               <ShieldAlertIcon className="size-7 text-warning" />
             </div>
@@ -430,17 +420,11 @@ function SessionPage() {
                 onClick={() => {
                   updateRoleMutation.mutate("interviewee", {
                     onSuccess: () => {
-                      // Close modal first
-                      setShowRoleBlockModal(false);
-                      // Directly trigger join — don't reset hasAttemptedJoin to avoid
-                      // the effect re-running before myRole cache updates (causes modal flicker)
-                      joinSessionMutation.mutate(id, {
-                        onSuccess: refetch,
-                        onError: () => {
-                          toast.error("Could not join session.");
-                          navigate("/dashboard");
-                        }
-                      });
+                      // The component will re-render with myRole="interviewee"
+                      // and the auto-join effect will pick it up automatically.
+                      setHasAttemptedJoin(false);
+                      // Force a full reload to clear any stale state
+                      window.location.reload();
                     },
                   });
                 }}
@@ -452,14 +436,20 @@ function SessionPage() {
               </button>
               <button
                 className="btn btn-ghost btn-sm text-base-content/50"
-                onClick={() => { setShowRoleBlockModal(false); navigate("/dashboard"); }}
+                onClick={() => navigate("/dashboard")}
               >
                 Cancel — Go to Dashboard
               </button>
             </div>
           </div>
         </div>
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-screen bg-base-100 flex flex-col overflow-hidden">
+      <Navbar />
 
       {/* ─── ANTI-CHEAT WARNING BANNERS ───────────────────────────────────── */}
       {isParticipant && (
