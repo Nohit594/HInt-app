@@ -92,17 +92,6 @@ function AiInterviewerPanel({ session, isHost, channel }) {
                     </div>
                 </div>
 
-                {/* Dynamic Avatar Area */}
-                <div className="flex flex-col items-center justify-center p-4 relative min-h-[160px] shrink-0">
-                    <div className={`relative w-20 h-20 rounded-full flex items-center justify-center bg-transparent border-4 border-primary shadow-xl transition-all duration-300 ${isSpeaking ? 'scale-110 shadow-primary/50' : 'scale-100'}`}>
-                        {sendAiMutation.isPending ? (
-                            <div className="loading loading-ring loading-lg text-primary scale-125"></div>
-                        ) : (
-                            <div className={`w-12 h-12 rounded-full border-2 border-secondary bg-transparent transition-all duration-700 ${isSpeaking ? 'animate-pulse opacity-100 scale-110' : 'opacity-50'}`}></div>
-                        )}
-                    </div>
-                    {isSpeaking && <p className="mt-4 text-primary font-medium animate-pulse">AI is speaking...</p>}
-                </div>
 
                 {/* Chat History & Input Area */}
                 <div className="bg-base-100 flex-1 border-t border-base-300 flex flex-col relative z-10 overflow-hidden min-h-0">
