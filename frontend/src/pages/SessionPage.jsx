@@ -418,18 +418,26 @@ function SessionPage() {
             <div className="flex flex-col gap-3">
               <button
                 className="btn btn-secondary w-full"
-                disabled={updateRoleMutation.isPending}
+                disabled={updateRoleMutation.isPending || joinSessionMutation.isPending}
                 onClick={() => {
                   updateRoleMutation.mutate("interviewee", {
                     onSuccess: () => {
-                      // Reset join flag so the effect re-runs and joins as participant
-                      setHasAttemptedJoin(false);
+                      // Close modal first
                       setShowRoleBlockModal(false);
+                      // Directly trigger join — don't reset hasAttemptedJoin to avoid
+                      // the effect re-running before myRole cache updates (causes modal flicker)
+                      joinSessionMutation.mutate(id, {
+                        onSuccess: refetch,
+                        onError: () => {
+                          toast.error("Could not join session.");
+                          navigate("/dashboard");
+                        }
+                      });
                     },
                   });
                 }}
               >
-                {updateRoleMutation.isPending ? (
+                {(updateRoleMutation.isPending || joinSessionMutation.isPending) ? (
                   <Loader2Icon className="size-4 animate-spin" />
                 ) : null}
                 Switch to Interviewee &amp; Join
