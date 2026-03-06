@@ -425,8 +425,8 @@ function SessionPage() {
                 <Panel defaultSize={50} minSize={20}>
                   <div className="h-full overflow-y-auto bg-base-200">
                     {/* HEADER SECTION */}
-                    <div className="p-6 bg-base-100 border-b border-base-300">
-                      <div className="flex items-start justify-between mb-3">
+                    <div className="p-6 pr-8 bg-base-100 border-b border-base-300">
+                      <div className="flex items-start justify-between gap-3 mb-3 flex-wrap">
                         <div>
                           <h1 className="text-3xl font-bold text-base-content">
                             {session?.problem || "Loading..."}
