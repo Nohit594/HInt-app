@@ -149,7 +149,8 @@ function SessionPage() {
     };
 
     const handleAntiCheat = (event) => {
-      if (sessionData?.host?.clerkId === user?.id && event.user?.id !== user?.id) {
+      // Use the custom senderId we attach below
+      if (sessionData?.host?.clerkId === user?.id && event.senderId !== user?.id) {
         if (event.violation === "fullscreen_exit") {
           toast.error(`⚠️ Anti-Cheat Alert: Candidate exited fullscreen mode!`, { duration: 5000 });
         } else if (event.violation === "tab_switch") {
@@ -271,7 +272,7 @@ function SessionPage() {
           channel.sendEvent({
             type: "anticheat_violation",
             violation: "fullscreen_exit",
-            userId: user?.id,
+            senderId: user?.id,
           });
         }
       }
@@ -299,7 +300,7 @@ function SessionPage() {
             channel.sendEvent({
               type: "anticheat_violation",
               violation: "tab_switch",
-              userId: user?.id,
+              senderId: user?.id,
             });
           }
 
