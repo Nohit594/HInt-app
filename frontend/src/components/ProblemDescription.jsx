@@ -1,98 +1,98 @@
 import { getDifficultyBadgeClass } from "../lib/utils";
-function ProblemDescription({ problem, currentProblemId, onProblemChange, allProblems }) {
-  return (
-    <div className="h-full overflow-y-auto bg-base-200">
-      {/* HEADER SECTION */}
-      <div className="p-6 bg-base-100 border-b border-base-300">
-        <div className="flex items-start justify-between mb-3">
-          <h1 className="text-3xl font-bold text-base-content">{problem.title}</h1>
-          <span className={`badge ${getDifficultyBadgeClass(problem.difficulty)}`}>
-            {problem.difficulty}
-          </span>
-        </div>
-        <p className="text-base-content/60">{problem.category}</p>
 
-        {/* Problem selector */}
-        <div className="mt-4">
-          <select
-            className="select select-sm w-full"
-            value={currentProblemId}
-            onChange={(e) => onProblemChange(e.target.value)}
-          >
-            {allProblems.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title} - {p.difficulty}
-              </option>
-            ))}
-          </select>
-        </div>
+function ProblemDescription({ problem, currentProblemId, onProblemChange, allProblems }) {
+  const difficultyColor =
+    problem.difficulty?.toLowerCase() === "easy"
+      ? "text-green-400"
+      : problem.difficulty?.toLowerCase() === "medium"
+        ? "text-yellow-400"
+        : "text-red-400";
+
+  return (
+    <div className="h-full flex flex-col bg-base-100 overflow-hidden">
+      {/* Problem Selector Bar */}
+      <div className="shrink-0 px-4 pt-3 pb-2 border-b border-base-300 bg-base-200">
+        <select
+          className="select select-sm w-full max-w-xs text-xs"
+          value={currentProblemId}
+          onChange={(e) => onProblemChange(e.target.value)}
+        >
+          {allProblems.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title} – {p.difficulty}
+            </option>
+          ))}
+        </select>
       </div>
 
-      <div className="p-6 space-y-6">
-        {/* PROBLEM DESC */}
-        <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
-          <h2 className="text-xl font-bold text-base-content">Description</h2>
+      {/* Scrollable Content */}
+      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6 text-sm leading-relaxed">
 
-          <div className="space-y-4 text-[15px] leading-relaxed">
-            <div className="text-base-content/90 whitespace-pre-wrap">
-              {problem.description.text.replace(/\s+(?=\d+\.\s)/g, '\n\n')}
-            </div>
-            {problem.description.notes && problem.description.notes.length > 0 && (
-              <ul className="list-disc pl-5 space-y-2 mt-4">
-                {problem.description.notes.map((note, idx) => (
-                  <li key={idx} className="text-base-content/90 whitespace-pre-wrap">
-                    {note}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+        {/* Title + Difficulty */}
+        <div>
+          <h1 className="text-xl font-semibold text-base-content mb-2">{problem.title}</h1>
+          <span className={`text-xs font-semibold ${difficultyColor}`}>
+            {problem.difficulty}
+          </span>
+          {problem.category && (
+            <span className="ml-3 text-xs text-base-content/40">{problem.category}</span>
+          )}
         </div>
 
-        {/* EXAMPLES SECTION */}
-        <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
-          <h2 className="text-xl font-bold mb-4 text-base-content">Examples</h2>
-          <div className="space-y-4">
-            {problem.examples.map((example, idx) => (
-              <div key={idx}>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="badge badge-sm">{idx + 1}</span>
-                  <p className="font-semibold text-base-content">Example {idx + 1}</p>
+        {/* Description */}
+        <div className="text-base-content/90 space-y-3">
+          <p className="whitespace-pre-wrap">
+            {problem.description.text.replace(/\s+(?=\d+\.\s)/g, '\n\n')}
+          </p>
+          {problem.description.notes && problem.description.notes.length > 0 && (
+            <ul className="list-disc pl-5 space-y-1.5 text-base-content/80">
+              {problem.description.notes.map((note, idx) => (
+                <li key={idx} className="whitespace-pre-wrap">{note}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Examples */}
+        <div className="space-y-4">
+          {problem.examples.map((example, idx) => (
+            <div key={idx}>
+              <p className="font-semibold text-base-content mb-2">Example {idx + 1}:</p>
+              <div className="bg-base-200 rounded-lg p-4 font-mono text-[13px] space-y-1 border border-base-300">
+                <div>
+                  <span className="font-bold text-base-content/70">Input: </span>
+                  <span className="text-base-content">{example.input}</span>
                 </div>
-                <div className="bg-base-200 rounded-lg p-4 font-mono text-sm space-y-1.5">
-                  <div className="flex gap-2">
-                    <span className="text-primary font-bold min-w-[70px]">Input:</span>
-                    <span>{example.input}</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="text-secondary font-bold min-w-[70px]">Output:</span>
-                    <span>{example.output}</span>
-                  </div>
-                  {example.explanation && (
-                    <div className="pt-2 border-t border-base-300 mt-2">
-                      <span className="text-base-content/60 font-sans text-xs">
-                        <span className="font-semibold">Explanation:</span> {example.explanation}
-                      </span>
-                    </div>
-                  )}
+                <div>
+                  <span className="font-bold text-base-content/70">Output: </span>
+                  <span className="text-base-content">{example.output}</span>
                 </div>
+                {example.explanation && (
+                  <div className="pt-2 border-t border-base-300 mt-2 font-sans text-[12px] text-base-content/60">
+                    <span className="font-semibold text-base-content/70">Explanation: </span>
+                    {example.explanation}
+                  </div>
+                )}
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
 
-        {/* CONSTRAINTS */}
-        <div className="bg-base-100 rounded-xl shadow-sm p-5 border border-base-300">
-          <h2 className="text-xl font-bold mb-4 text-base-content">Constraints</h2>
-          <ul className="space-y-2 text-base-content/90">
-            {problem.constraints.map((constraint, idx) => (
-              <li key={idx} className="flex gap-2">
-                <span className="text-primary">•</span>
-                <code className="text-sm">{constraint}</code>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {/* Constraints */}
+        {problem.constraints && problem.constraints.length > 0 && (
+          <div>
+            <p className="font-semibold text-base-content mb-2">Constraints:</p>
+            <ul className="space-y-1.5 text-base-content/80">
+              {problem.constraints.map((constraint, idx) => (
+                <li key={idx} className="flex gap-2 items-start">
+                  <span className="text-primary mt-0.5 shrink-0">•</span>
+                  <code className="text-[13px] font-mono">{constraint}</code>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
       </div>
     </div>
   );
