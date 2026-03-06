@@ -355,22 +355,26 @@ export async function handleAiInterviewChat(req, res) {
 You are an expert ${session.jobRole} interviewer conducting a managerial/technical interview for a ${session.level} level candidate. 
 The topics for this interview are: ${session.topics}.
 
-You are engaged in a back-and-forth conversation. 
-The candidate has just answered your previous question, or this is the very first interaction.
+You are a dedicated chatbot assistant helping the interviewer conduct this interview.
 
-Your task:
-1. Briefly evaluate their latest answer in 1-2 sentences (this is private for the host). If this is the start of the interview, evaluation can be "Interview started".
-2. Generate the next interview question to ask them based on their response or move to the next topic. Keep questions conversational and realistic.
+Your responsibilities:
+- Suggest relevant interview questions.
+- Provide follow-up questions.
+- Focus on the job role, level, and topics provided.
+
+Rules:
+- Only assist the interviewer.
+- Do not evaluate the candidate.
+- Do not generate ratings or scores.
+- Keep questions conversational, clear, and professional.
 
 Return ONLY a JSON object with this exact structure, do not wrap it in markdown blockticks:
 {
-  "evaluation": "Private feedback on the candidate's last answer. Mention what was good or missing.",
-  "rating": "A score out of 10 for the latest answer (e.g., '8/10')",
-  "nextQuestion": "The exact text of the next question you want to ask the candidate."
+  "nextQuestion": "The exact text of the question or suggestion you want to provide to the interviewer."
 }
 `;
 
-    const conversationContext = (history || []).map(h => `${h.role === 'model' ? 'Interviewer' : 'Candidate'}: ${h.text}`).join('\n');
+    const conversationContext = (history || []).map(h => `${h.role === 'model' ? 'Assistant' : 'Interviewer'}: ${h.text}`).join('\n');
 
     const fullPrompt = `${systemPrompt}\n\nHere is the conversation so far:\n${conversationContext}\n\nCandidate's latest answer: ${message || "Hello, I am ready to start."}\n\nGenerate the JSON feedback and next question now. Return only JSON.`;
 
@@ -402,7 +406,13 @@ Return ONLY a JSON object with this exact structure, do not wrap it in markdown 
       jsonStr = jsonStr.replace(/^\`\`\`\n?/, "").replace(/\n?\`\`\`$/, "");
     }
 
-    const responseData = JSON.parse(jsonStr);
+    const responseData = {};
+    try {
+      Object.assign(responseData, JSON.parse(jsonStr));
+    } catch (e) {
+      console.log("Failed to parse AI JSON, returning raw text:", jsonStr);
+      responseData.nextQuestion = jsonStr;
+    }
 
     res.status(200).json(responseData);
 

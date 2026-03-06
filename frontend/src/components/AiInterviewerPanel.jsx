@@ -10,19 +10,8 @@ function AiInterviewerPanel({ session, isHost, channel }) {
     // Host Custom Input State
     const [hostInput, setHostInput] = useState("");
 
-    // Real-time rating only visible to host
-    const [latestRating, setLatestRating] = useState("");
-    const [latestEvaluation, setLatestEvaluation] = useState("");
-
     const sendAiMutation = useSendAiMessage();
     const messagesEndRef = useRef(null);
-
-    // Initialize Interview if History is empty
-    useEffect(() => {
-        if (history.length === 0 && !sendAiMutation.isPending) {
-            handleChatSubmit("Hello, I am ready to start the interview.");
-        }
-    }, []); // Run once on mount
 
     const autoScroll = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -39,7 +28,7 @@ function AiInterviewerPanel({ session, isHost, channel }) {
         const handleCandidateAnswer = (event) => {
             if (event.userId !== session?.host?.clerkId) {
                 // We received the text spoken by the candidate remotely
-                handleChatSubmit(event.text);
+                setHistory(prev => [...prev, { role: "user", text: `Candidate: ${event.text}` }]);
             }
         };
 
@@ -48,7 +37,7 @@ function AiInterviewerPanel({ session, isHost, channel }) {
         return () => {
             channel.off("candidate_answer", handleCandidateAnswer);
         };
-    }, [channel, session?.host?.clerkId, history]); // Depend on history to get latest state in handleChatSubmit
+    }, [channel, session?.host?.clerkId]); // Removed history dependency
 
     const triggerRemoteSpeak = (text) => {
         setIsSpeaking(true);
@@ -72,17 +61,10 @@ function AiInterviewerPanel({ session, isHost, channel }) {
     const handleHostCustomSubmit = () => {
         if (!hostInput.trim()) return;
 
-        const newHistory = [...history, { role: "model", text: hostInput }];
-        setHistory(newHistory);
-
-        triggerRemoteSpeak(hostInput);
-        setHostInput("");
-    };
-
-    const handleChatSubmit = (userMessage) => {
+        const userMessage = hostInput;
         const newHistory = [...history, { role: "user", text: userMessage }];
         setHistory(newHistory);
-
+        setHostInput("");
         setIsSpeaking(false);
 
         sendAiMutation.mutate(
@@ -90,13 +72,7 @@ function AiInterviewerPanel({ session, isHost, channel }) {
             {
                 onSuccess: (data) => {
                     setHistory((prev) => [...prev, { role: "model", text: data.nextQuestion }]);
-
-                    if (isHost) {
-                        setLatestRating(data.rating);
-                        setLatestEvaluation(data.evaluation);
-                    }
-
-                    triggerRemoteSpeak(data.nextQuestion);
+                    // Voice is played only when the interviewer clicks the Mic button
                 },
             }
         );
@@ -137,7 +113,15 @@ function AiInterviewerPanel({ session, isHost, channel }) {
                                     {msg.text}
                                 </div>
                                 {msg.role === 'model' && (
-                                    <div className="chat-footer mt-1 h-3">
+                                    <div className="chat-footer mt-2">
+                                        <button
+                                            onClick={() => triggerRemoteSpeak(msg.text)}
+                                            className="btn btn-xs btn-outline btn-primary gap-1"
+                                            disabled={isSpeaking}
+                                        >
+                                            <MicIcon className="w-3 h-3" />
+                                            Speak Question
+                                        </button>
                                     </div>
                                 )}
                             </div>
@@ -172,39 +156,6 @@ function AiInterviewerPanel({ session, isHost, channel }) {
                     </div>
                 </div>
             </div>
-
-            {/* Host Private Dashboard */}
-            {isHost && (
-                <div className="w-80 bg-base-200 rounded-2xl shadow-xl flex flex-col overflow-hidden">
-                    <div className="bg-base-300 p-4 border-b border-base-content/10">
-                        <h3 className="font-bold flex items-center gap-2 text-warning">
-                            Private Rating Panel
-                        </h3>
-                    </div>
-
-                    <div className="p-6 flex-1 flex flex-col gap-6">
-                        <div>
-                            <p className="text-sm font-semibold opacity-70 uppercase tracking-wider mb-2">Current Score</p>
-                            <div className="text-4xl font-black text-primary">
-                                {latestRating || "N/A"}
-                            </div>
-                        </div>
-
-                        <div>
-                            <p className="text-sm font-semibold opacity-70 uppercase tracking-wider mb-2">AI Evaluation</p>
-                            <div className="p-4 bg-base-100 rounded-xl text-sm leading-relaxed border border-base-300 shadow-inner">
-                                {latestEvaluation || "Waiting for candidate's first response..."}
-                            </div>
-                        </div>
-
-                        <div className="mt-auto">
-                            <p className="text-xs opacity-50 italic">
-                                * This panel is only visible to the host. The AI generates ratings based on the candidate's answers to the managerial questions.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 }
