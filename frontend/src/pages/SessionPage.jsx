@@ -469,32 +469,18 @@ function SessionPage() {
                             </button>
                           )}
                           {isHost && session?.status === "active" && (
-                            <>
-                              <button
-                                onClick={handleEndSession}
-                                disabled={endSessionMutation.isPending || deleteSessionMutation.isPending}
-                                className="btn btn-warning btn-sm gap-2"
-                              >
-                                {endSessionMutation.isPending && !deleteSessionMutation.isPending ? (
-                                  <Loader2Icon className="w-4 h-4 animate-spin" />
-                                ) : (
-                                  <LogOutIcon className="w-4 h-4" />
-                                )}
-                                End Session
-                              </button>
-                              <button
-                                onClick={handleDeleteSession}
-                                disabled={endSessionMutation.isPending || deleteSessionMutation.isPending}
-                                className="btn btn-error btn-sm gap-2"
-                              >
-                                {deleteSessionMutation.isPending ? (
-                                  <Loader2Icon className="w-4 h-4 animate-spin" />
-                                ) : (
-                                  <Trash2Icon className="w-4 h-4" />
-                                )}
-                                Delete
-                              </button>
-                            </>
+                            <button
+                              onClick={handleEndSession}
+                              disabled={endSessionMutation.isPending}
+                              className="btn btn-warning btn-sm gap-2"
+                            >
+                              {endSessionMutation.isPending ? (
+                                <Loader2Icon className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <LogOutIcon className="w-4 h-4" />
+                              )}
+                              End Session
+                            </button>
                           )}
                           {session?.status === "completed" && (
                             <span className="badge badge-ghost badge-lg">Completed</span>
