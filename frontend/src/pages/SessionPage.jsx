@@ -441,9 +441,8 @@ function SessionPage() {
                         </div>
 
                         <div className="flex items-center gap-3">
-                          {/* Difficulty badge removed as requested */}
-                          {/* Share button — visible to everyone when session is active */}
-                          {session?.status === "active" && (
+                          {/* Share button — host only */}
+                          {isHost && session?.status === "active" && (
                             <button
                               onClick={handleShareSession}
                               className={`btn btn-sm gap-2 transition-all duration-200 ${linkCopied
@@ -457,6 +456,16 @@ function SessionPage() {
                                 <Share2Icon className="w-4 h-4" />
                               )}
                               {linkCopied ? "Copied!" : "Share Link"}
+                            </button>
+                          )}
+                          {/* Leave button — interviewee only */}
+                          {isParticipant && session?.status === "active" && (
+                            <button
+                              onClick={() => navigate("/interviewee-dashboard")}
+                              className="btn btn-sm btn-outline btn-error gap-2"
+                            >
+                              <LogOutIcon className="w-4 h-4" />
+                              Leave Session
                             </button>
                           )}
                           {isHost && session?.status === "active" && (
