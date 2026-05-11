@@ -119,11 +119,10 @@ JSON Structure:
 
     // Fallback model list — tried in order if previous one is rate-limited (429)
     const MODELS = [
-      "stepfun/step-3.5-flash:free",
-      "google/gemma-3-27b-it:free",
-      "meta-llama/llama-4-scout:free",
-      "microsoft/phi-4-reasoning-plus:free",
-      "deepseek/deepseek-r1-zero:free",
+      "inclusionai/ring-2.6-1t:free",
+      "nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "arcee-ai/trinity-large-thinking:free",
+      "poolside/laguna-m.1:free"
     ];
 
     let stream = null;
