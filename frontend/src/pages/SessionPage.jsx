@@ -36,6 +36,10 @@ function SessionPage() {
   const [showCopyWarning, setShowCopyWarning] = useState(false);
   const [currentAiQuestion, setCurrentAiQuestion] = useState("");
 
+  // Anti-cheat state (host tracking)
+  const [candidateFullscreen, setCandidateFullscreen] = useState(true);
+  const [candidateTabSwitches, setCandidateTabSwitches] = useState(0);
+
   const { data: sessionData, isLoading: loadingSession, refetch } = useSessionById(id);
 
   const joinSessionMutation = useJoinSession();
@@ -149,24 +153,52 @@ function SessionPage() {
     };
 
     const handleAntiCheat = (event) => {
-      // Use the custom senderId we attach below
-      if (sessionData?.host?.clerkId === user?.id && event.senderId !== user?.id) {
+      if (isHost && event.user?.id !== user?.id) {
         if (event.violation === "fullscreen_exit") {
+          setCandidateFullscreen(false);
           toast.error(`⚠️ Anti-Cheat Alert: Candidate exited fullscreen mode!`, { duration: 5000 });
+        } else if (event.violation === "fullscreen_enter") {
+          setCandidateFullscreen(true);
+          toast.success(`Candidate returned to fullscreen mode.`);
         } else if (event.violation === "tab_switch") {
+          setCandidateTabSwitches((prev) => prev + 1);
           toast.error(`⚠️ Anti-Cheat Alert: Candidate switched tabs!`, { duration: 5000 });
         }
       }
     };
 
+    const handleSyncState = (event) => {
+      if (isHost && event.user?.id !== user?.id) {
+        setCandidateFullscreen(event.isFullscreen);
+        setCandidateTabSwitches(event.tabSwitchCount);
+      }
+    };
+
     channel.on("confetti", handleConfetti);
     channel.on("anticheat_violation", handleAntiCheat);
+    channel.on("sync_anticheat_state", handleSyncState);
 
     return () => {
       channel.off("confetti", handleConfetti);
       channel.off("anticheat_violation", handleAntiCheat);
+      channel.off("sync_anticheat_state", handleSyncState);
     };
-  }, [channel, user?.id, sessionData]);
+  }, [channel, user?.id, isHost]);
+
+  // Candidate heartbeat to sync state to host
+  useEffect(() => {
+    if (!channel || !isParticipant) return;
+
+    const intervalId = setInterval(() => {
+      channel.sendEvent({
+        type: "sync_anticheat_state",
+        isFullscreen: !!document.fullscreenElement,
+        tabSwitchCount: tabSwitchCount,
+      });
+    }, 3000);
+
+    return () => clearInterval(intervalId);
+  }, [channel, isParticipant, tabSwitchCount]);
 
   // Persist code + language to localStorage on every change
   useEffect(() => {
@@ -272,7 +304,14 @@ function SessionPage() {
           channel.sendEvent({
             type: "anticheat_violation",
             violation: "fullscreen_exit",
-            senderId: user?.id,
+          });
+        }
+      } else {
+        // Broadcast to host that candidate re-entered fullscreen
+        if (channel) {
+          channel.sendEvent({
+            type: "anticheat_violation",
+            violation: "fullscreen_enter",
           });
         }
       }
@@ -281,7 +320,7 @@ function SessionPage() {
     requestFs();
     document.addEventListener("fullscreenchange", handleFsChange);
     return () => document.removeEventListener("fullscreenchange", handleFsChange);
-  }, [isParticipant, loadingSession]);
+  }, [isParticipant, loadingSession, channel]);
 
   // ─── ANTI-CHEAT: Tab-switch detection (candidate only) ─────────────────────
   useEffect(() => {
@@ -289,29 +328,25 @@ function SessionPage() {
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        setTabSwitchCount((prev) => {
-          const next = prev + 1;
-          toast.error(`⚠️ Tab switch detected! (${next} violation${next > 1 ? "s" : ""})`, {
-            duration: 5000,
-          });
+        setTabSwitchCount((prev) => prev + 1);
 
-          // Broadcast to host
-          if (channel) {
-            channel.sendEvent({
-              type: "anticheat_violation",
-              violation: "tab_switch",
-              senderId: user?.id,
-            });
-          }
-
-          return next;
+        toast.error(`⚠️ Tab switch detected!`, {
+          duration: 5000,
         });
+
+        // Broadcast to host
+        if (channel) {
+          channel.sendEvent({
+            type: "anticheat_violation",
+            violation: "tab_switch",
+          });
+        }
       }
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [isParticipant]);
+  }, [isParticipant, channel]);
 
   // ─── ANTI-CHEAT: Disable copy/paste on the page for candidates ─────────────
   useEffect(() => {
@@ -554,6 +589,28 @@ function SessionPage() {
             <div className="bg-error text-error-content px-4 py-1.5 flex items-center gap-2 text-sm font-medium z-50 animate-pulse">
               <ShieldAlertIcon className="size-4 shrink-0" />
               <span>Copy/paste is disabled during this interview.</span>
+            </div>
+          )}
+        </>
+      )}
+
+      {isHost && (
+        <>
+          {/* Host view: Fullscreen exited banner */}
+          {!candidateFullscreen && !loadingSession && (
+            <div className="bg-error/90 text-error-content px-4 py-2 flex items-center justify-between gap-4 text-sm font-medium z-50">
+              <div className="flex items-center gap-2">
+                <ShieldAlertIcon className="size-4 shrink-0" />
+                <span>Anti-cheat: Candidate is currently outside of fullscreen mode.</span>
+              </div>
+            </div>
+          )}
+
+          {/* Host view: Tab switch count banner */}
+          {candidateTabSwitches > 0 && (
+            <div className="bg-warning/90 text-warning-content px-4 py-1.5 flex items-center gap-2 text-sm font-medium z-50">
+              <ShieldAlertIcon className="size-4 shrink-0" />
+              <span>Candidate tab switch violations: <strong>{candidateTabSwitches}</strong></span>
             </div>
           )}
         </>
